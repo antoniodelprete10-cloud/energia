@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La sostituzione del gas russo – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>
+  .r-key--groups { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 4px 0 14px; }
+  .r-key--groups .grp { display: flex; flex-wrap: wrap; gap: 5px 14px; align-content: flex-start; }
+  .r-key--groups .grp b { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink); }
+  @media (max-width: 519px) { .r-key--groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Dal gas russo al Gnl americano: come sono cambiate le forniture italiane</h1>
+    <p class="r-sub">Importazioni di gas dell'Italia per provenienza, in miliardi di metri cubi. Il gas via tubo è attribuito al Paese da cui entra nella rete italiana, il Gnl al Paese di origine. In alto, il prezzo medio del gas in Europa</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span><span class="r-big__num" id="big-num">&nbsp;</span> <span class="r-big__unit">mld m³</span></span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <div class="r-key r-key--groups" id="key" style="margin-top:22px"></div>
+  <figure class="r-chart" id="chart" style="margin-top:6px"></figure>
+
+  <p class="r-note" id="note">Eurostat registra il gas via tubo in base al Paese da cui entra in Italia, che non certifica dove sia stato estratto. Tarvisio: gas che arriva dall'Austria; nelle statistiche Eurostat per Paese di origine, i volumi attribuiti alla Russia sono dello stesso ordine di quelli entrati da qui (2021: 29,2 miliardi di metri cubi contro 29,1; 2024: 5,7 contro 5,6), ma per il 2025 e il 2026 la serie per origine non è ancora disponibile. Algeria: gas del Transmed, che arriva a Mazara del Vallo dalla Tunisia. Nord Europa: gas che entra a Passo Gries dalla Svizzera, attribuito nelle statistiche per origine a Norvegia e Paesi Bassi. Azerbaigian: gasdotto Tap, che arriva a Melendugno dall'Albania. Le importazioni totali scendono da 72,7 miliardi di metri cubi nel 2021 a 61,3 nel 2025: al cambiamento hanno contribuito il Gnl americano, gli altri fornitori e il calo della domanda. Il prezzo è la media del TTF olandese nel periodo, in euro per megawattora, calcolata dalla stessa serie mensile del grafico sui prezzi. Dati 2025 e 2026 provvisori</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Eurostat (importazioni mensili di gas naturale), FMI e Federal Reserve (prezzo TTF)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var C = [
+    { k: "Tarvisio (dall'Austria)", s: "Tarvisio (Austria)", color: "var(--blue-1)", via: "tubo" },
+    { k: "Algeria", s: "Algeria (Transmed)", color: "var(--blue-2)", via: "tubo" },
+    { k: "Azerbaigian (Tap)", s: "Azerbaigian (Tap)", color: "var(--blue-3)", via: "tubo" },
+    { k: "Nord Europa (via Svizzera)", s: "Nord Europa (Transitgas)", color: "var(--blue-4)", via: "tubo" },
+    { k: "Libia", s: "Libia", color: "var(--blue-5)", via: "tubo" },
+    { k: "Altri via tubo", s: "Altri via tubo", color: "var(--grey-5)", via: "tubo" },
+    { k: "Stati Uniti", s: "Stati Uniti", color: "var(--red)", via: "gnl" },
+    { k: "Qatar", s: "Qatar", color: "var(--grey-1)", via: "gnl" },
+    { k: "Algeria GNL", s: "Algeria", color: "var(--grey-3)", via: "gnl" },
+    { k: "Altri GNL", s: "Altri", color: "var(--grey-4)", via: "gnl" },
+    { k: "Non specificato", s: "Non specificato", color: "var(--grey-5)", via: "altro" }
+  ];
+  var f1 = function (v) { return fmt(v, 1); };
+
+  Promise.all([R.loadCSV("../data/import-italia.csv"), R.loadCSV("../data/prezzo-ttf-annuo.csv")]).then(function (res) {
+    var price = {}; res[1].forEach(function (r) { price[r["Periodo"]] = R.num(r["TTF medio (€/MWh)"]); });
+    var data = res[0].map(function (r) {
+      var d = { k: r["Periodo"], tot: R.num(r["Totale"]), ttf: price[r["Periodo"]] };
+      d.lab = d.k.replace("Gen-ott ", "Gen.-ott.\n");
+      d.part = /Gen-ott/.test(d.k);
+      var acc = 0;
+      d.segs = C.map(function (c) { var v = R.num(r[c.k]) || 0; var s = { c: c, v: v, y0: acc, y1: acc + v, d: d }; acc += v; return s; });
+      d.get = function (k) { return d.segs.find(function (s) { return s.c.k === k; }).v; };
+      d.gnl = d3.sum(d.segs.filter(function (s) { return s.c.via === "gnl"; }), function (s) { return s.v; });
+      return d;
+    });
+    var first = data[0], y25 = data.find(function (d) { return d.k === "2025"; });
+    var p25 = data.find(function (d) { return d.k === "Gen-ott 2025"; }), p26 = data.find(function (d) { return d.k === "Gen-ott 2026"; });
+    var ru0 = first.get("Tarvisio (dall'Austria)");
+    var us26 = p26.get("Stati Uniti"), us25 = p25.get("Stati Uniti");
+
+    var bigNum = d3.select("#big-num");
+    d3.select("#big-label").text("di Gnl americano tra gennaio e ottobre 2026, contro " + f1(us25) + " un anno prima: il " +
+      fmt(us26 / p26.tot * 100, 0) + "% del gas importato dall'Italia");
+    if (R.reduced) bigNum.text(f1(us26)); else { bigNum.text(f1(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, us26, f1, "play"); }); }
+
+    d3.select("#key").html(
+      '<div class="grp"><b>' + R.iconHTML("pipe", 20) + "Via gasdotto</b>" +
+        C.filter(function (c) { return c.via === "tubo"; }).map(function (c) { return '<span><i class="sw" style="background:' + c.color + '"></i>' + c.s + "</span>"; }).join("") + "</div>" +
+      '<div class="grp"><b>' + R.iconHTML("tanker", 20) + "Gas liquefatto (Gnl)</b>" +
+        C.filter(function (c) { return c.via === "gnl"; }).map(function (c) { return '<span><i class="sw" style="background:' + c.color + '"></i>' + c.s + "</span>"; }).join("") +
+        '<span><i class="sw" style="background:var(--grey-5)"></i>Non specificato</span></div>');
+
+    var host = document.getElementById("chart");
+    var tip = R.tooltip(host);
+    var clear = function () {};
+    R.dismissOutside(host, function () { tip.hide(); clear(); });
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var m = { top: 8, right: 4, bottom: narrow ? 34 : 34, left: 30 };
+      var feverH = narrow ? 92 : 110, gapH = 26;
+      var barsH = narrow ? 300 : 340;
+      var H = m.top + feverH + gapH + barsH + m.bottom;
+      var w = W - m.left - m.right;
+      // colonne: anni + spazio + due periodi omogenei
+      var keys = data.map(function (d) { return d.k; });
+      var nFull = data.filter(function (d) { return !d.part; }).length;
+      var x = d3.scaleBand().domain(keys).range([0, w]).paddingInner(narrow ? 0.22 : 0.3).paddingOuter(0.05);
+      // allarga la distanza prima dei periodi omogenei
+      var step = w / (keys.length + 0.8);
+      var bw = step * (narrow ? 0.74 : 0.66);
+      function bx(d) { var i = keys.indexOf(d.k); return step * (i + (d.part ? 0.8 : 0)) + (step - bw) / 2; }
+      var y = d3.scaleLinear().domain([0, d3.max(data, function (d) { return d.tot; })]).nice().range([barsH, 0]);
+      var yP = d3.scaleLinear().domain([0, d3.max(data, function (d) { return d.ttf; })]).nice().range([feverH, 0]);
+      var gF = 0, gB = feverH + gapH;
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barre impilate: importazioni di gas dell'Italia dal " + first.k + " a ottobre 2026. Il gas entrato da Tarvisio passa da " +
+          f1(ru0) + " miliardi di metri cubi nel " + first.k + " a " + f1(y25.get("Tarvisio (dall'Austria)")) + " nel 2025. Il Gnl americano sale a " + f1(us26) +
+          " miliardi tra gennaio e ottobre 2026, contro " + f1(us25) + " nello stesso periodo del 2025. In alto, il prezzo medio TTF tocca " + fmt(d3.max(data, function (d) { return d.ttf; }), 0) + " euro per MWh nel 2022.");
+      svg.append("title").text("Importazioni di gas dell'Italia per provenienza e prezzo medio del gas, 2015-2026");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+
+      // ---- febbre: prezzo medio TTF ----
+      var fg = g.append("g").attr("transform", "translate(0," + gF + ")");
+      var pt = yP.ticks(3);
+      fg.append("g").attr("class", "grid").selectAll("line").data(pt).join("line")
+        .attr("x1", 0).attr("x2", w).attr("y1", function (d) { return Math.round(yP(d)) + 0.5; }).attr("y2", function (d) { return Math.round(yP(d)) + 0.5; })
+        .attr("class", function (d) { return d === 0 ? "baseline" : null; });
+      fg.append("g").selectAll("text").data(pt).join("text").attr("class", "tick-label").attr("x", -6).attr("y", function (d) { return yP(d); })
+        .attr("dy", "0.35em").attr("text-anchor", "end").text(function (d) { return fmt(d, 0); });
+      fg.append("text").attr("class", "series-label").attr("x", 0).attr("y", -1).style("fill", "var(--red)")
+        .text("La febbre: prezzo medio del gas TTF, €/MWh");
+      var full = data.filter(function (d) { return !d.part; });
+      var line = d3.line().curve(d3.curveMonotoneX).x(function (d) { return bx(d) + bw / 2; }).y(function (d) { return yP(d.ttf); });
+      var area = d3.area().curve(d3.curveMonotoneX).x(function (d) { return bx(d) + bw / 2; }).y0(feverH).y1(function (d) { return yP(d.ttf); });
+      var ar = fg.append("path").datum(full).attr("d", area).style("fill", "var(--red-5)").style("opacity", 0.55);
+      var lp = fg.append("path").datum(full).attr("d", line).style("fill", "none").style("stroke", "var(--red)").attr("stroke-width", 2);
+      var L = lp.node().getTotalLength();
+      R.enter(lp, phase, function (s) { s.attr("stroke-dasharray", L + " " + L).attr("stroke-dashoffset", L); }, function (s) { s.attr("stroke-dashoffset", 0); });
+      R.enter(ar, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 0.55); });
+      var dots = fg.append("g").selectAll("circle").data(data).join("circle").attr("class", "mark")
+        .attr("cx", function (d) { return bx(d) + bw / 2; }).attr("cy", function (d) { return yP(d.ttf); }).attr("r", function (d) { return d.part ? 3.5 : 2.5; })
+        .style("fill", function (d) { return d.part ? "var(--bg)" : "var(--red)"; }).style("stroke", "var(--red)").attr("stroke-width", function (d) { return d.part ? 1.5 : 0; });
+      var pk = d3.greatest(full, function (d) { return d.ttf; });
+      fg.append("text").attr("class", "val-label").attr("x", bx(pk) + bw / 2 + 7).attr("y", yP(pk.ttf) + 4).style("fill", "var(--red)")
+        .text(fmt(pk.ttf, 0) + " €");
+      [p25, p26].forEach(function (d) {
+        fg.append("text").attr("class", "val-label").attr("text-anchor", "middle").attr("x", bx(d) + bw / 2).attr("y", yP(d.ttf) - 8)
+          .style("fill", "var(--red)").text(fmt(d.ttf, 0));
+      });
+
+      // ---- barre impilate ----
+      var bg = g.append("g").attr("transform", "translate(0," + gB + ")");
+      var yt = y.ticks(narrow ? 4 : 5);
+      bg.append("g").attr("class", "grid").selectAll("line").data(yt).join("line")
+        .attr("x1", 0).attr("x2", w).attr("y1", function (d) { return Math.round(y(d)) + 0.5; }).attr("y2", function (d) { return Math.round(y(d)) + 0.5; })
+        .attr("class", function (d) { return d === 0 ? "baseline" : null; });
+      bg.append("g").selectAll("text").data(yt).join("text").attr("class", "tick-label").attr("x", -6).attr("y", function (d) { return y(d); })
+        .attr("dy", "0.35em").attr("text-anchor", "end").text(function (d) { return fmt(d, 0); });
+
+      var segs = [];
+      data.forEach(function (d) { d.segs.forEach(function (s) { if (s.v > 0) segs.push(s); }); });
+      var topSeg = {}; data.forEach(function (d) { var t = d.segs.filter(function (s) { return s.v > 0; }); topSeg[d.k] = t[t.length - 1]; });
+      var GAP = 1;
+      function sp(s, t) {
+        var y0 = y(s.y0 * t), y1 = y(s.y1 * t), hh = Math.max(0, y0 - y1 - (s === topSeg[s.d.k] ? 0 : GAP));
+        if (s === topSeg[s.d.k]) return R.barPathV(bx(s.d), y0 - hh, bw, hh, 2);
+        return "M" + bx(s.d) + "," + y0 + "v" + (-hh) + "h" + bw + "v" + hh + "Z";
+      }
+      var bars = bg.append("g").selectAll("path").data(segs).join("path").attr("class", "mark")
+        .style("fill", function (s) { return s.c.color; })
+        .style("fill-opacity", function (s) { return s.d.part ? 1 : 1; });
+      R.enter(bars, phase,
+        function (s) { s.attr("d", function (q) { return sp(q, 0); }); },
+        function (s) { if (s.attrTween) s.attrTween("d", function (q) { return function (t) { return sp(q, t); }; }); else s.attr("d", function (q) { return sp(q, 1); }); });
+
+      // separatore e titolo dei periodi omogenei
+      var sx = (bx(p25) + bx(data[nFull - 1]) + bw) / 2;
+      bg.append("line").attr("x1", sx).attr("x2", sx).attr("y1", -gapH - feverH + 14).attr("y2", barsH + 30)
+        .style("stroke", "var(--rule)").attr("stroke-dasharray", "3 3");
+      bg.append("text").attr("class", "tick-label").attr("text-anchor", "middle").attr("x", (bx(p25) + bx(p26) + bw) / 2).attr("y", barsH + 30)
+        .style("fill", "var(--ink)").style("font-weight", 600).text("Gen.-ott.");
+
+      // etichette asse x
+      bg.append("g").selectAll("text").data(data).join("text").attr("class", "tick-label").attr("text-anchor", "middle")
+        .attr("x", function (d) { return bx(d) + bw / 2; }).attr("y", barsH + 16)
+        .style("font-weight", function (d) { return d === p26 ? 600 : null; }).style("fill", function (d) { return d === p26 ? "var(--ink)" : null; })
+        .text(function (d) { var yr = d.k.replace(/\D/g, ""); return narrow ? "’" + yr.slice(2) : yr; });
+
+      // valore del Gnl Usa sopra le barre dei periodi omogenei
+      var us = bg.append("g");
+      (narrow ? [] : [p25, p26]).forEach(function (d) {
+        var s = d.segs.find(function (q) { return q.c.k === "Stati Uniti"; });
+        us.append("text").attr("class", "val-label").attr("text-anchor", "middle").attr("x", bx(d) + bw / 2)
+          .attr("y", (y(s.y0) + y(s.y1)) / 2).attr("dy", "0.35em").style("fill", "var(--on-dark)").style("font-size", narrow ? "10px" : "11px")
+          .text(f1(s.v));
+      });
+      R.enter(us, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.8);
+
+      // interazione
+      clear = function () { bars.classed("is-dimmed", false); dots.classed("is-dimmed", false); };
+      g.append("g").selectAll("rect").data(data).join("rect").attr("class", "hit")
+        .attr("x", function (d) { return bx(d) - (step - bw) / 2; }).attr("width", step).attr("y", 0).attr("height", gB + barsH + 20)
+        .on("pointerenter pointerdown", function (ev, d) {
+          bars.classed("is-dimmed", function (s) { return s.d !== d; });
+          dots.classed("is-dimmed", function (q) { return q !== d; });
+          var rows = d.segs.filter(function (s) { return s.v >= 0.05; }).slice().reverse().map(function (s) {
+            return [(s.c.via === "gnl" ? "Gnl · " : "") + s.c.s, f1(s.v)];
+          });
+          rows.push(["Prezzo TTF medio", fmt(d.ttf, 1) + " €/MWh"]);
+          tip.show(R.tipHTML({ title: d.part ? d.k.replace("Gen-ott", "Gennaio-ottobre") : d.k, value: f1(d.tot), unit: "mld m³ importati",
+            rows: rows, note: "Gnl: " + f1(d.gnl) + " mld m³ (" + fmt(d.gnl / d.tot * 100, 0) + "%)" + (/202[56]/.test(d.k) ? ". Dati provvisori" : "") }),
+            bx(d) + bw / 2 + m.left, gB + y(d.tot) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); clear(); } });
+    });
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La dipendenza europea dal Gnl americano – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>.sw--dash { width: 18px; height: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; background: none; }</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Agli Stati Uniti il 63% della spesa europea per il Gnl</h1>
+    <p class="r-sub">Quota dei principali fornitori sul valore in euro delle importazioni di gas naturale liquefatto dell'Unione europea (non sui volumi), nei trimestri per cui Eurostat l'ha pubblicata, dal 2021 al secondo trimestre 2026</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="r-chart" id="chart">
+    <div class="r-key" id="key" style="margin:0 0 8px"></div>
+  </figure>
+  <div class="r-key"><span><i class="sw sw--dash"></i>Trimestri senza dato pubblicato</span></div>
+  <p class="r-note" id="note"></p>
+
+  <footer class="r-foot">
+    <span>Fonte: Eurostat, comunicati trimestrali e Statistics Explained sulle importazioni di prodotti energetici; Commissione europea</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var S = [
+    { k: "Stati Uniti", color: "var(--red)", w: 2.5 },
+    { k: "Russia", color: "var(--blue)", w: 2 },
+    { k: "Qatar", color: "var(--grey-1)", w: 1.75 },
+    { k: "Algeria", color: "var(--grey-3)", w: 1.5 }
+  ];
+  function qDate(s) { var p = s.split("-T"); return new Date(+p[0], (+p[1] - 1) * 3 + 1, 15); }
+  function qLab(s, short) { var p = s.split("-T"); return (short ? "T" + p[1] + " ’" + p[0].slice(2) : p[1] + "º trimestre " + p[0]); }
+  function pc(v) { return fmt(v, 1) + "%"; }
+
+  Promise.all([R.loadCSV("../data/gnl-ue-quote.csv"), R.loadCSV("../data/gnl-ue-anni.csv")]).then(function (res) {
+    var rows = res[0].map(function (r) {
+      var d = { k: r["Trimestre"], date: qDate(r["Trimestre"]), note: r["Nota"] || "" };
+      S.forEach(function (s) { d[s.k] = R.num(r[s.k]); });
+      d.idx = (+d.k.slice(0, 4)) * 4 + (+d.k.slice(-1)); d.src = r["Fonte"] || "";
+      return d;
+    });
+    var anni = res[1];
+    var y25 = anni.find(function (r) { return r["Anno"] === "2025"; });
+    var lastUS = rows.filter(function (d) { return d["Stati Uniti"] != null; }).pop();
+    var firstUS = rows.find(function (d) { return d["Stati Uniti"] != null; });
+    var lastQA = rows.filter(function (d) { return d["Qatar"] != null; }).pop();
+    var prevQA = rows.filter(function (d) { return d["Qatar"] != null && d !== lastQA; }).pop();
+
+    d3.select("#title").text("Agli Stati Uniti il " + fmt(lastUS["Stati Uniti"], 0) + "% della spesa europea per il Gnl");
+    var bigNum = d3.select("#big-num"), fb = function (v) { return pc(v); };
+    d3.select("#big-label").text("la quota degli Stati Uniti sul valore del Gnl importato dall'Ue nel " + qLab(lastUS.k) + ", contro il " + pc(firstUS["Stati Uniti"]) + " nel " + qLab(firstUS.k));
+    if (R.reduced) bigNum.text(fb(lastUS["Stati Uniti"])); else { bigNum.text(fb(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, lastUS["Stati Uniti"], fb, "play"); }); }
+    d3.select("#note").text("Le quote sono calcolate da Eurostat sul valore degli scambi, non sulle quantità: in volume i valori sono diversi (per la Commissione europea, nel secondo trimestre 2025 gli Stati Uniti hanno fornito il 58% del Gnl importato dall'Ue). Per i trimestri senza punto Eurostat non ha diffuso le quote dei singoli Paesi e i dati non sono stati stimati né interpolati: le linee tratteggiate collegano solo due rilevazioni. Nell'intero 2025, in valore: Stati Uniti " +
+      pc(R.num(y25["Stati Uniti"])) + ", Russia " + pc(R.num(y25["Russia"])) + ", Qatar " + pc(R.num(y25["Qatar"])) + ", Algeria " + pc(R.num(y25["Algeria"])) + ", Nigeria " + pc(R.num(y25["Nigeria"])));
+
+    var host = document.getElementById("chart");
+    var tip = R.tooltip(host);
+    var clear = function () {};
+    R.dismissOutside(host, function () { tip.hide(); clear(); });
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      d3.select("#key").html(narrow ? S.map(function (s) { return '<span><i class="sw" style="background:' + s.color + '"></i>' + s.k + "</span>"; }).join("") : "")
+        .style("display", narrow ? null : "none");
+      var m = { top: 14, right: narrow ? 40 : 92, bottom: 30, left: 30 };
+      var H = narrow ? 320 : 380;
+      var w = W - m.left - m.right, h = H - m.top - m.bottom;
+      var x = d3.scaleTime().domain([new Date(2021, 0, 1), new Date(2026, 6, 1)]).range([0, w]);
+      var y = d3.scaleLinear().domain([0, 70]).range([h, 0]);
+      var yt = [0, 20, 40, 60];
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Grafico a linee: la quota degli Stati Uniti sulle importazioni di gas liquefatto dell'Unione europea passa dal " + pc(firstUS["Stati Uniti"]) +
+          " del " + qLab(firstUS.k) + " al " + pc(lastUS["Stati Uniti"]) + " del " + qLab(lastUS.k) + ". La Russia è al " + pc(lastUS["Russia"]) +
+          ", il Qatar scende allo " + pc(lastQA["Qatar"]) + " dopo la chiusura dello Stretto di Hormuz.");
+      svg.append("title").text("Quote dei fornitori di gas liquefatto dell'Unione europea, % del valore");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      g.append("g").attr("class", "grid").selectAll("line").data(yt).join("line")
+        .attr("x1", 0).attr("x2", w).attr("y1", function (d) { return Math.round(y(d)) + 0.5; }).attr("y2", function (d) { return Math.round(y(d)) + 0.5; })
+        .attr("class", function (d) { return d === 0 ? "baseline" : null; });
+      g.append("g").selectAll("text").data(yt).join("text").attr("class", "tick-label").attr("x", -6).attr("y", function (d) { return y(d); })
+        .attr("dy", "0.35em").attr("text-anchor", "end").text(function (d) { return d + (d === 60 ? "%" : ""); });
+      var years = d3.range(2021, 2027).map(function (yv) { return new Date(yv, 0, 1); });
+      var xa = g.append("g").attr("transform", "translate(0," + h + ")");
+      xa.selectAll("line").data(years).join("line").attr("x1", function (d) { return Math.round(x(d)) + 0.5; }).attr("x2", function (d) { return Math.round(x(d)) + 0.5; })
+        .attr("y1", 0).attr("y2", 5).style("stroke", "var(--ink)");
+      xa.selectAll("text").data(years).join("text").attr("class", "tick-label").attr("text-anchor", "middle")
+        .attr("x", function (d) { return x(d) + (x(new Date(d.getFullYear() + 1, 0, 1)) - x(d)) / 2; }).attr("y", 20)
+        .text(function (d) { return narrow ? "’" + String(d.getFullYear()).slice(2) : d.getFullYear(); }).filter(function (d) { return d.getFullYear() === 2026; })
+        .attr("x", function (d) { return x(d) + (x(new Date(2026, 6, 1)) - x(d)) / 2; });
+
+      // annotazione: Qatar e Hormuz
+      var an = g.append("g").attr("class", "anno");
+      var qx = x(lastQA.date), qy = y(lastQA["Qatar"]);
+      var ty = y(24), tx = qx - 8;
+      var at = an.append("text").attr("x", tx).attr("y", ty).attr("text-anchor", "end");
+      at.append("tspan").attr("x", tx).attr("font-weight", 600).text("Qatar: dal " + pc(prevQA["Qatar"]) + " allo " + pc(lastQA["Qatar"]));
+      at.append("tspan").attr("x", tx).attr("dy", 16).text(narrow ? "Hormuz è chiuso" : "con lo Stretto di Hormuz chiuso");
+      an.append("path").attr("d", "M" + (qx - 4) + "," + (ty - 4) + "H" + qx + "V" + (qy - 5));
+      R.enter(an, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.7);
+
+      var marks = g.append("g");
+      S.slice().reverse().forEach(function (s) {
+        var pts = rows.filter(function (d) { return d[s.k] != null; });
+        var solid = [], dashed = [];
+        for (var i = 1; i < pts.length; i++) (pts[i].idx - pts[i - 1].idx === 1 ? solid : dashed).push([pts[i - 1], pts[i]]);
+        var ln = d3.line().x(function (d) { return x(d.date); }).y(function (d) { return y(d[s.k]); });
+        var grp = marks.append("g").attr("class", "mark ser").attr("data-k", s.k);
+        grp.selectAll("path.d").data(dashed).join("path").attr("d", ln).style("fill", "none").style("stroke", s.color)
+          .attr("stroke-width", Math.max(1.25, s.w - 0.75)).attr("stroke-dasharray", "3 3").style("opacity", 0.8);
+        grp.selectAll("path.s").data(solid).join("path").attr("d", ln).style("fill", "none").style("stroke", s.color).attr("stroke-width", s.w);
+        grp.selectAll("circle").data(pts).join("circle").attr("cx", function (d) { return x(d.date); }).attr("cy", function (d) { return y(d[s.k]); })
+          .attr("r", s.k === "Stati Uniti" ? 3.5 : 3).style("fill", s.color).style("stroke", "var(--bg)").attr("stroke-width", 1.25);
+        R.enter(grp, phase, function (q) { q.style("opacity", 0); }, function (q) { q.style("opacity", 1); }, S.indexOf(s) * 120);
+        // etichetta diretta all'ultimo punto
+        var lp = pts[pts.length - 1];
+        s.ly = y(lp[s.k]); s.lx = x(lp.date); s.lv = lp[s.k];
+      });
+      var labs = S.slice().sort(function (a, b) { return a.ly - b.ly; });
+      for (var i = 1; i < labs.length; i++) if (labs[i].ly - labs[i - 1].ly < (narrow ? 14 : 16)) labs[i].ly = labs[i - 1].ly + (narrow ? 14 : 16);
+      var lg = g.append("g");
+      labs.forEach(function (s) {
+        var t = lg.append("text").attr("x", s.lx + 8).attr("y", s.ly).attr("dy", "0.35em");
+        t.append("tspan").attr("class", "series-label").style("fill", s.color).text(narrow ? fmt(s.lv, 0) + "%" : s.k);
+        if (!narrow) t.append("tspan").attr("class", "series-label--sub").attr("dx", 5).text(fmt(s.lv, 1) + "%");
+      });
+      R.enter(lg, phase, function (q) { q.style("opacity", 0); }, function (q) { q.style("opacity", 1); }, R.DUR * 0.8);
+
+      // crosshair sui trimestri con dati
+      var cross = g.append("line").attr("class", "crosshair").attr("y1", 0).attr("y2", h).style("opacity", 0);
+      clear = function () { cross.style("opacity", 0); };
+      g.append("rect").attr("class", "hit").attr("x", -6).attr("y", 0).attr("width", w + 12).attr("height", h)
+        .on("pointermove pointerdown", function (ev) {
+          var mx = d3.pointer(ev, g.node())[0];
+          var d = d3.least(rows, function (r) { return Math.abs(x(r.date) - mx); });
+          cross.attr("x1", x(d.date)).attr("x2", x(d.date)).style("opacity", 1);
+          tip.show(R.tipHTML({ title: qLab(d.k), value: d["Stati Uniti"] != null ? pc(d["Stati Uniti"]) : "n.d.", unit: "Stati Uniti",
+            rows: S.slice(1).map(function (s) { return [s.k, d[s.k] != null ? pc(d[s.k]) : "non pubblicato"]; }), note: (d.note ? d.note + ". " : "") + d.src }),
+            x(d.date) + m.left, y(d["Stati Uniti"] != null ? d["Stati Uniti"] : 40) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); clear(); } });
+    });
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>

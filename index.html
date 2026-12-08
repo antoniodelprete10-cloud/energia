@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energia e Gnl – le dataviz Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="assets/radar.css">
+<style>
+  .radar { max-width: 860px; }
+  .toc { margin: 18px 0 0; padding: 0; list-style: none; columns: 2 260px; font-size: 14px; }
+  .toc li { margin: 0 0 6px; break-inside: avoid; }
+  .toc a, .dv a { color: var(--blue); text-decoration: none; }
+  .dv { margin: 40px 0 0; padding-top: 22px; border-top: 1px solid var(--rule); }
+  .dv h2 { font: 700 22px/1.15 var(--serif); color: var(--title); margin: 0 0 6px; }
+  .dv .d { font-size: 13px; color: var(--ink-2); margin: 0 0 14px; word-break: break-word; }
+  .prev { border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: var(--bg); }
+  .prev iframe { display: block; }
+  .code { margin-top: 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--tip-bg); }
+  .code .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--rule); font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .code button { font: 600 12px var(--sans); border: 1px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 3px; padding: 5px 12px; cursor: pointer; }
+  .code pre { margin: 0; padding: 10px 12px; max-height: 150px; overflow: auto; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: var(--ink); }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Energia e Gnl: le dataviz Radar</h1>
+    <p class="r-sub">Sette dataviz con anteprima e codice da incollare nel CMS. Ogni codice contiene l'iframe e lo script che adatta l'altezza e passa il tema del sito: se in un articolo ci sono più dataviz, lo script può restare in ognuna (non si ripete il lavoro) oppure essere incollato una volta sola</p>
+  </header>
+  <ul class="toc">
+    <li><a href="#viaggio-gnl">Il viaggio del gas liquefatto</a></li>
+    <li><a href="#planisfero">2A · Dagli Stati Uniti il 72% del Gnl importato dall&#x27;Italia</a></li>
+    <li><a href="#sostituzione">2B · Dal gas russo al Gnl americano: come sono cambiate le forniture italiane</a></li>
+    <li><a href="#dipendenza">2C · Agli Stati Uniti il 63% della spesa europea per il Gnl</a></li>
+    <li><a href="#ottovolante">4A · In Italia il gas costa quasi dieci volte più che negli Usa</a></li>
+    <li><a href="#bolletta">4B · Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%</a></li>
+    <li><a href="#inflazione">4C · L&#x27;energia costa il 52% in più rispetto a novembre 2021</a></li>
+  </ul>
+  <section class="dv" id="viaggio-gnl">
+    <h2>Il viaggio del gas liquefatto</h2>
+    <p class="d">Dataviz 3D a tappe: dalla liquefazione alla metaniera, dal rigassificatore al fornello · <a href="https://antoniodelprete10-cloud.github.io/energia/viaggio-gnl/">https://antoniodelprete10-cloud.github.io/energia/viaggio-gnl/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/viaggio-gnl/" width="100%" height="980" frameborder="0" scrolling="no" title="Il viaggio del gas liquefatto" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c0">Copia</button></div>
+    <pre id="c0"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/viaggio-gnl/&quot; width=&quot;100%&quot; height=&quot;980&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;Il viaggio del gas liquefatto&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="planisfero">
+    <h2>2A · Dagli Stati Uniti il 72% del Gnl importato dall&#x27;Italia</h2>
+    <p class="d">Globo interattivo con le rotte del Gnl, gennaio-ottobre 2025 e 2026 · <a href="https://antoniodelprete10-cloud.github.io/energia/planisfero/">https://antoniodelprete10-cloud.github.io/energia/planisfero/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/planisfero/" width="100%" height="1330" frameborder="0" scrolling="no" title="Dagli Stati Uniti il 72% del Gnl importato dall&#x27;Italia" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c1">Copia</button></div>
+    <pre id="c1"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/planisfero/&quot; width=&quot;100%&quot; height=&quot;1330&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;Dagli Stati Uniti il 72% del Gnl importato dall&amp;#x27;Italia&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="sostituzione">
+    <h2>2B · Dal gas russo al Gnl americano: come sono cambiate le forniture italiane</h2>
+    <p class="d">Importazioni italiane per provenienza 2015-2026 e prezzo medio del gas · <a href="https://antoniodelprete10-cloud.github.io/energia/sostituzione/">https://antoniodelprete10-cloud.github.io/energia/sostituzione/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/sostituzione/" width="100%" height="1070" frameborder="0" scrolling="no" title="Dal gas russo al Gnl americano: come sono cambiate le forniture italiane" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c2">Copia</button></div>
+    <pre id="c2"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/sostituzione/&quot; width=&quot;100%&quot; height=&quot;1070&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;Dal gas russo al Gnl americano: come sono cambiate le forniture italiane&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="dipendenza">
+    <h2>2C · Agli Stati Uniti il 63% della spesa europea per il Gnl</h2>
+    <p class="d">Quote dei fornitori di Gnl dell&#x27;Ue, in valore, 2021-2026 · <a href="https://antoniodelprete10-cloud.github.io/energia/dipendenza/">https://antoniodelprete10-cloud.github.io/energia/dipendenza/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/dipendenza/" width="100%" height="850" frameborder="0" scrolling="no" title="Agli Stati Uniti il 63% della spesa europea per il Gnl" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c3">Copia</button></div>
+    <pre id="c3"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/dipendenza/&quot; width=&quot;100%&quot; height=&quot;850&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;Agli Stati Uniti il 63% della spesa europea per il Gnl&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="ottovolante">
+    <h2>4A · In Italia il gas costa quasi dieci volte più che negli Usa</h2>
+    <p class="d">PSV, TTF e Henry Hub dal 2019, con gli eventi che hanno mosso i prezzi · <a href="https://antoniodelprete10-cloud.github.io/energia/ottovolante/">https://antoniodelprete10-cloud.github.io/energia/ottovolante/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/ottovolante/" width="100%" height="1140" frameborder="0" scrolling="no" title="In Italia il gas costa quasi dieci volte più che negli Usa" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c4">Copia</button></div>
+    <pre id="c4"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/ottovolante/&quot; width=&quot;100%&quot; height=&quot;1140&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;In Italia il gas costa quasi dieci volte più che negli Usa&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="bolletta">
+    <h2>4B · Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%</h2>
+    <p class="d">La bolletta Arera della famiglia tipo, novembre 2025 e novembre 2026 · <a href="https://antoniodelprete10-cloud.github.io/energia/bolletta/">https://antoniodelprete10-cloud.github.io/energia/bolletta/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/bolletta/" width="100%" height="980" frameborder="0" scrolling="no" title="Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c5">Copia</button></div>
+    <pre id="c5"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/bolletta/&quot; width=&quot;100%&quot; height=&quot;980&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="inflazione">
+    <h2>4C · L&#x27;energia costa il 52% in più rispetto a novembre 2021</h2>
+    <p class="d">Prezzi al consumo dei beni energetici, Istat · <a href="https://antoniodelprete10-cloud.github.io/energia/inflazione/">https://antoniodelprete10-cloud.github.io/energia/inflazione/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/inflazione/" width="100%" height="1120" frameborder="0" scrolling="no" title="L&#x27;energia costa il 52% in più rispetto a novembre 2021" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c6">Copia</button></div>
+    <pre id="c6"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/inflazione/&quot; width=&quot;100%&quot; height=&quot;1120&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;L&amp;#x27;energia costa il 52% in più rispetto a novembre 2021&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <footer class="r-foot">
+    <span>Dati e fonti nella cartella data e nel README della repository</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="assets/radar.js"></script>
+<script>
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O="https://antoniodelprete10-cloud.github.io";var MQ=window.matchMedia("(prefers-color-scheme:dark)");function frames(){return Array.prototype.filter.call(document.getElementsByTagName("iframe"),function(f){return(f.getAttribute("src")||"").indexOf(O+"/")===0;});}function theme(){var t=document.documentElement.getAttribute("data-theme");return t==="dark"||t==="light"?t:(MQ.matches?"dark":"light");}function bgOf(el){for(;el&&el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&&c !=="transparent"&&!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:"radar-qn",type:"theme",theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener("message",function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !=="radar-qn"||d.type !=="height")return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h > 0&&20000 > h)f.style.height=h+"px";send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});if(MQ.addEventListener)MQ.addEventListener("change",sendAll);})();
+document.querySelectorAll(".code button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var t = document.getElementById(b.getAttribute("data-t")).innerText;
+    var done = function () { b.textContent = "Copiato"; setTimeout(function () { b.textContent = "Copia"; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { fallback(t); done(); }); else { fallback(t); done(); }
+  });
+});
+function fallback(t) { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); }
+</script>
+</body>
+</html>

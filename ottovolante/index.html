@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'ottovolante dei prezzi del gas – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>
+  .r-events { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 20px; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+  .r-events li { display: flex; gap: 8px; align-items: flex-start; }
+  .r-events .r-ic { flex: none; margin-top: -1px; }
+  .r-events b { color: var(--ink); font-weight: 600; display: block; }
+  .ev use { cursor: pointer; }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">In Italia il gas costa quasi dieci volte più che negli Usa</h1>
+    <p class="r-sub">Quotazioni all'ingrosso del gas naturale, media mensile in euro per megawattora, sui mercati di riferimento di Italia (PSV), Europa (TTF) e Stati Uniti (Henry Hub). Gennaio 2019 – novembre 2026. Tocca le icone per i fatti che hanno mosso i prezzi</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span><span class="r-big__num" id="big-num">&nbsp;</span> <span class="r-big__unit">€/MWh</span></span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="r-chart" id="chart">
+    <div class="r-key" id="key" style="margin:0 0 8px"></div>
+  </figure>
+  <ul class="r-events" id="events"></ul>
+  <p class="r-note">PSV: media mensile del prezzo day ahead al Punto di scambio virtuale; dal 2024 è il valore pubblicato da Arera per i clienti vulnerabili (componente CMEM), per il 2021-2023 la serie della Camera di commercio di Genova, per il 2019-2020 le medie Gme. TTF: il prezzo dell'hub olandese è quotato in origine in euro per MWh; qui si usa la serie mensile del Fondo monetario internazionale, che lo esprime in dollari per milione di Btu, riconvertita in euro per MWh con il cambio medio di ogni mese (1 MMBtu = 0,293071 MWh). Novembre 2026: dato della Banca Mondiale. Henry Hub: prezzo spot (EIA), convertito allo stesso modo. Sono prezzi all'ingrosso nei rispettivi mercati: per il gas americano non comprendono liquefazione, trasporto e rigassificazione</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Arera, Camera di commercio di Genova e Gme (PSV), FMI e Banca Mondiale (TTF), EIA (Henry Hub), Federal Reserve (cambio)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var monthLong = R.timeLocale.format("%B %Y");
+  var monthShortRaw = R.timeLocale.format("%b|%Y");
+  function monthShort(d) { var p = monthShortRaw(d).split("|"); return p[0] + ". " + p[1]; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  var NUM = ["zero", "una", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci", "undici", "dodici"];
+
+  var S = [
+    { k: "psv", col: "PSV (€/MWh)", name: "PSV", long: "PSV (Italia)", color: "var(--red)", w: 2.25 },
+    { k: "ttf", col: "TTF (€/MWh)", name: "TTF", long: "TTF (Europa)", color: "var(--blue)", w: 1.75 },
+    { k: "hh", col: "Henry Hub (€/MWh)", name: "Henry Hub", long: "Henry Hub (Usa)", color: "var(--grey)", w: 2 }
+  ];
+
+  Promise.all([R.loadCSV("../data/prezzi-gas.csv"), R.loadCSV("../data/eventi-gas.csv")]).then(function (res) {
+    var rows = res[0];
+    var parse = d3.timeParse("%Y-%m");
+    var data = rows.map(function (r) {
+      var d = { key: r["Mese"], date: parse(r["Mese"]), note: r["Nota"] || "" };
+      S.forEach(function (s) { d[s.k] = R.num(r[s.col]); });
+      return d;
+    }).filter(function (d) { return d.date; }).sort(function (a, b) { return a.date - b.date; });
+
+    var first = data[0], last = data[data.length - 1];
+    var yearAgo = data.find(function (d) { return +d.date === +d3.timeYear.offset(last.date, -1); });
+    var peak = d3.greatest(data, function (d) { return d.psv; });
+    var ratio = last.ttf / last.hh, ratioIt = last.psv / last.hh;
+    var ratioPeak = peak.ttf / peak.hh;
+    var ratioWord = NUM[Math.round(ratio)] || fmt(ratio, 0);
+    var byKey = {}; data.forEach(function (d) { byKey[d.key] = d; });
+    var events = res[1].map(function (r) {
+      return { key: r["Mese"], icon: r["Icona"], title: r["Titolo"], text: r["Testo"], d: byKey[r["Mese"]] };
+    }).filter(function (e) { return e.d; });
+    d3.select("#events").html(events.map(function (e) {
+      return "<li>" + R.iconHTML(e.icon, 22) + "<span><b>" + cap(monthShort(e.d.date)) + " · " + e.title + "</b>" + e.text + "</span></li>";
+    }).join(""));
+
+    // titolo e big number calcolati dai dati
+    var rw = ratioIt >= 9 && ratioIt < 10 ? "quasi dieci volte" : (NUM[Math.round(ratioIt)] || fmt(ratioIt, 0)) + " volte";
+    d3.select("#title").text("In Italia il gas costa " + rw + " più che negli Usa");
+    var bigNum = d3.select("#big-num"), f1 = function (v) { return fmt(v, 1); };
+    d3.select("#big-label").text("il prezzo del gas in Italia (PSV) a " + monthLong(last.date) + ": " +
+      fmt(last.psv / yearAgo.psv, 1) + " volte quello di un anno prima");
+    if (R.reduced) bigNum.text(f1(last.psv));
+    else { bigNum.text(f1(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, last.psv, f1, "play"); }); }
+
+    var host = document.getElementById("chart");
+    var tip = R.tooltip(host);
+    var clearActive = function () {};
+    R.dismissOutside(host, function () { tip.hide(); clearActive(); });
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      d3.select("#key").html(narrow ? S.map(function (s) {
+        return '<span><i class="sw" style="background:' + s.color + '"></i>' + s.long + "</span>";
+      }).join("") : "").style("display", narrow ? null : "none");
+
+      var IC = narrow ? 22 : 28;
+      // righe delle icone: si passa alla seconda riga solo se due eventi sono troppo vicini
+      var pw = W - 32 - (narrow ? 38 : 104);
+      var xPre = d3.scaleTime().domain([first.date, last.date]).range([0, pw]);
+      var lastX = [-1e9, -1e9], rows2 = false;
+      events.forEach(function (e) {
+        var ex = xPre(e.d.date), row = ex - lastX[0] >= IC + 4 ? 0 : 1;
+        lastX[row] = ex; e.row = row; if (row) rows2 = true;
+      });
+      var strip = (IC + 8) * (rows2 ? 2 : 1);
+      var m = { top: 14 + strip, right: narrow ? 38 : 104, bottom: 30, left: 32 };
+      var H = (narrow ? 330 : 400) + strip;
+      var w = W - m.left - m.right, h = H - m.top - m.bottom;
+
+      var x = d3.scaleTime().domain([first.date, last.date]).range([0, w]);
+      var yMax = d3.max(data, function (d) { return Math.max(d.psv, d.ttf, d.hh); });
+      var y = d3.scaleLinear().domain([0, yMax]).nice().range([h, 0]);
+      var yTicks = y.ticks(narrow ? 4 : 5);
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Grafico a linee: prezzo del gas all'ingrosso dal " + monthLong(first.date) + " al " + monthLong(last.date) +
+          ". Il PSV italiano tocca il massimo di " + fmt(peak.psv, 0) + " euro per megawattora ad " + monthLong(peak.date) +
+          " e a " + monthLong(last.date) + " vale " + fmt(last.psv, 1) + " euro, il TTF europeo " + fmt(last.ttf, 1) +
+          " euro, l'Henry Hub americano " + fmt(last.hh, 1) + " euro: il gas europeo costa " + fmt(ratio, 1) + " volte quello americano.");
+      svg.append("title").text("Prezzo del gas naturale all'ingrosso: TTF, PSV e Henry Hub, euro per MWh");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+
+      g.append("g").attr("class", "grid").selectAll("line").data(yTicks).join("line")
+        .attr("x1", 0).attr("x2", w)
+        .attr("y1", function (d) { return Math.round(y(d)) + 0.5; }).attr("y2", function (d) { return Math.round(y(d)) + 0.5; })
+        .attr("class", function (d) { return d === 0 ? "baseline" : null; });
+      g.append("g").selectAll("text").data(yTicks).join("text").attr("class", "tick-label")
+        .attr("x", -8).attr("y", function (d) { return y(d); }).attr("dy", "0.35em").attr("text-anchor", "end")
+        .text(function (d) { return fmt(d, 0); });
+
+      var years = d3.timeYear.range(first.date, d3.timeMonth.offset(last.date, 1));
+      var xa = g.append("g").attr("transform", "translate(0," + h + ")");
+      xa.selectAll("line").data(years).join("line")
+        .attr("x1", function (d) { return Math.round(x(d)) + 0.5; }).attr("x2", function (d) { return Math.round(x(d)) + 0.5; })
+        .attr("y1", 0).attr("y2", 5).style("stroke", "var(--ink)");
+      xa.selectAll("text").data(years).join("text").attr("class", "tick-label")
+        .attr("x", function (d) { return x(d) + (x(d3.timeYear.offset(d, 1)) - x(d)) / 2; }).attr("y", 20)
+        .attr("text-anchor", "middle")
+        .text(function (d) { var yv = d.getFullYear(); return narrow ? "’" + String(yv).slice(2) : yv; });
+
+      // annotazioni (2)
+      var an = g.append("g").attr("class", "anno");
+      // 1) picco agosto 2022
+      var px = x(peak.date), py = y(peak.psv);
+      var t1x = px + 12, t1y = py + 4;
+      events.forEach(function (e) { var ex = x(e.d.date); if (ex > px && ex < px + 20) t1x = ex + 8; });
+      var a1 = an.append("text").attr("x", t1x).attr("y", t1y);
+      a1.append("tspan").attr("x", t1x).attr("font-weight", 600).text(cap(monthShort(peak.date)) + ": " + fmt(peak.psv, 0) + " €");
+      a1.append("tspan").attr("x", t1x).attr("dy", 17).text(narrow ? "il massimo" : "il picco della crisi");
+      if (!narrow) a1.append("tspan").attr("x", t1x).attr("dy", 17).text("del gas russo");
+      an.append("path").attr("d", "M" + (t1x - 3) + "," + (t1y - 4) + "H" + (px + 3));
+      an.append("circle").attr("cx", px).attr("cy", py).attr("r", 1.75);
+      R.enter(an, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.6);
+
+      // linee (HH sotto, poi TTF, poi PSV in evidenza)
+      var paths = {};
+      S.slice().reverse().forEach(function (s) {
+        var line = d3.line().curve(d3.curveMonotoneX).x(function (d) { return x(d.date); }).y(function (d) { return y(d[s.k]); });
+        var p = g.append("path").datum(data).attr("class", "mark")
+          .style("fill", "none").style("stroke", s.color).attr("stroke-width", s.w)
+          .attr("stroke-linejoin", "round").attr("stroke-linecap", "round").attr("d", line);
+        var L = p.node().getTotalLength();
+        R.enter(p, phase,
+          function (q) { q.attr("stroke-dasharray", L + " " + L).attr("stroke-dashoffset", L); },
+          function (q) { q.attr("stroke-dashoffset", 0); });
+        paths[s.k] = p;
+      });
+
+      // punti finali ed etichette dirette (senza sovrapposizioni)
+      var ends = g.append("g");
+      S.forEach(function (s) {
+        ends.append("circle").attr("class", "mark").attr("cx", x(last.date)).attr("cy", y(last[s.k])).attr("r", 3.5)
+          .style("fill", s.color).style("stroke", "var(--bg)").attr("stroke-width", 1.5);
+      });
+      var labs = S.map(function (s) { return { s: s, y: y(last[s.k]) }; }).sort(function (a, b) { return a.y - b.y; });
+      var gap = narrow ? 15 : 30;
+      for (var i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < gap) labs[i].y = labs[i - 1].y + gap;
+      var lg = ends.append("g");
+      labs.forEach(function (l) {
+        var t = lg.append("text").attr("x", x(last.date) + 8).attr("y", l.y).attr("dy", "0.35em");
+        if (narrow) {
+          t.attr("class", "series-label").style("fill", l.s.color).text(fmt(last[l.s.k], 0));
+        } else {
+          t.append("tspan").attr("class", "series-label").style("fill", l.s.color).text(l.s.name);
+          t.append("tspan").attr("class", "series-label--sub").attr("x", x(last.date) + 8).attr("dy", 15).text(fmt(last[l.s.k], 1) + " €");
+          t.attr("transform", "translate(0,-6)");
+        }
+      });
+      R.enter(ends, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.9);
+
+      // crosshair + tooltip
+      var cross = g.append("line").attr("class", "crosshair").attr("y1", 0).attr("y2", h).style("opacity", 0);
+      var dots = g.append("g").style("opacity", 0);
+      S.forEach(function (s) {
+        dots.append("circle").attr("data-k", s.k).attr("r", 4).style("fill", s.color).style("stroke", "var(--bg)").attr("stroke-width", 1.5);
+      });
+      function activate(d) {
+        var cx = x(d.date);
+        cross.attr("x1", cx).attr("x2", cx).style("opacity", 1);
+        dots.style("opacity", 1).selectAll("circle").attr("cx", cx).attr("cy", function () { return y(d[this.getAttribute("data-k")]); });
+        tip.show(R.tipHTML({
+          title: cap(monthLong(d.date)),
+          value: fmt(d.psv, 1), unit: "€/MWh al PSV",
+          rows: [["TTF (Europa)", fmt(d.ttf, 1) + " €"], ["Henry Hub (Usa)", fmt(d.hh, 1) + " €"], ["TTF / Henry Hub", fmt(d.ttf / d.hh, 1) + " volte"]],
+          note: d.note || null
+        }), cx + m.left, y(Math.max(d.psv, d.ttf)) + m.top);
+      }
+      clearActive = function () { cross.style("opacity", 0); dots.style("opacity", 0); };
+      g.append("rect").attr("class", "hit").attr("x", -6).attr("y", -6).attr("width", w + 12).attr("height", h + 6)
+        .on("pointermove pointerdown", function (ev) {
+          var mx = d3.pointer(ev, g.node())[0];
+          activate(d3.least(data, function (d) { return Math.abs(x(d.date) - mx); }));
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); clearActive(); } });
+
+      // fascia degli eventi: icone sopra il grafico, su due file se troppo vicine
+      var ev = g.append("g").attr("class", "ev");
+      events.forEach(function (e) {
+        e.ex = x(e.d.date); e.ey = -(IC + 8) * (e.row + 1) - 4;
+      });
+      events.forEach(function (e) {
+        var top = Math.max(e.ey + IC + 2, -4), py = y(e.d.psv) - 5;
+        ev.append("line").attr("x1", e.ex + 0.5).attr("x2", e.ex + 0.5).attr("y1", e.ey + IC + 2).attr("y2", py)
+          .style("stroke", "var(--ink-2)").attr("stroke-width", 0.75).attr("stroke-dasharray", "2 2");
+        ev.append("circle").attr("cx", e.ex).attr("cy", y(e.d.psv)).attr("r", 2).style("fill", "var(--ink)");
+      });
+      events.forEach(function (e) {
+        var u = R.icon(ev, e.icon, e.ex - IC / 2, e.ey, IC).attr("aria-label", e.title);
+        ev.append("rect").attr("class", "hit").attr("x", e.ex - IC / 2 - 3).attr("y", e.ey - 3).attr("width", IC + 6).attr("height", IC + 6)
+          .on("pointerenter pointerdown", function (evt) {
+            evt.stopPropagation();
+            clearActive();
+            tip.show(R.tipHTML({ title: cap(monthLong(e.d.date)) + " · " + e.title, value: fmt(e.d.psv, 1), unit: "€/MWh al PSV", note: e.text }),
+              e.ex + m.left, e.ey + IC + m.top + 4);
+          })
+          .on("pointerleave", function (evt) { if (evt.pointerType === "mouse") tip.hide(); });
+      });
+      R.enter(ev, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.5);
+    });
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>

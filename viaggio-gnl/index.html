@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il viaggio del gas liquefatto – Radar QN</title>
+<meta name="claude:search" content="Dataviz interattiva in 3D che spiega la filiera del gas naturale liquefatto (GNL), dall'estrazione fino al fornello di casa, passando per liquefazione, metaniera e rigassificatore galleggiante (FSRU). Si scorrono nove tappe numerate o si clicca sulla scena; il mare è animato e la sezione mostra ormeggio, riser e condotta sottomarina. Diorama isometrico in stile infografica di giornale.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+.stage { position: relative; margin: 24px 0 0; aspect-ratio: 16 / 10; min-height: 340px; touch-action: pan-y; overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage.is-grab canvas { cursor: grab; }
+.stage.is-hot canvas { cursor: pointer; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; pointer-events: auto;
+  background: none; border: 0; padding: 0; font: 600 12px/1 var(--sans); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.pin b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff;
+  font-size: 12px; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); transition: background 160ms ease, transform 160ms ease; }
+.pin span { paint-order: stroke; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 6px var(--bg); }
+.pin.is-on b { background: var(--red); transform: scale(1.15); }
+.pins.has-call .pin.is-on span { display: none; }
+.pin:focus-visible b { outline: 2px solid var(--ink); outline-offset: 2px; }
+.region { position: absolute; left: 0; top: 0; font: 600 11px/1.2 var(--sans); color: var(--ink-2); letter-spacing: .02em; pointer-events: none;
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); white-space: nowrap; }
+@media (max-width: 519px) { .pin span { display: none; } .pin.is-on span { display: inline; } .region { display: none; } }
+.hint { position: absolute; right: 8px; bottom: 6px; font-size: 12px; color: var(--ink-2); pointer-events: none; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--ink-2); }
+
+/* cursore per percorrere la scena avanti e indietro */
+.scrub { position: relative; margin: 10px 0 0; }
+.scrub input { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer; display: block; }
+.scrub input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--blue) 0 var(--p, 0%), var(--rule) var(--p, 0%) 100%); }
+.scrub input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule); }
+.scrub input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--blue); }
+.scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: var(--bg); border: 3px solid var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.scrub input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 3px solid var(--blue); }
+.scrub input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ticks { position: relative; height: 26px; margin: 0 0 0; }
+.ticks button { position: absolute; top: 0; transform: translateX(-50%); width: 28px; height: 26px; border: 0; background: none; padding: 0;
+  font: 600 12px/26px var(--sans); color: var(--ink-2); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ticks button::before { content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 5px; background: var(--ink-2); }
+.ticks button.is-on { color: var(--red); }
+.scrub__lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin: -2px 0 0; }
+@media (min-width: 560px) { .steps { flex-wrap: wrap; overflow: visible; } }
+@media (max-width: 559px) { .scrub__lab span:nth-child(2) { display: none; } }
+.steps { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 0 6px; margin: 14px 0 0; scrollbar-width: thin; }
+.steps button { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px 0 6px;
+  border: 1px solid var(--rule); border-radius: 20px; background: var(--tip-bg); color: var(--ink); font: 500 13px/1 var(--sans); cursor: pointer; }
+.steps button i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font-weight: 700; font-size: 12px; }
+.steps button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.steps button[aria-pressed="true"] i { background: var(--red); }
+.steps button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); gap: 8px 28px; margin: 16px 0 0; padding: 16px 0 0; border-top: 1px solid var(--rule); }
+.card__k { font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 4px; }
+.card h2 { font: 700 22px/1.15 var(--serif); color: var(--title); margin: 0 0 8px; }
+.card p.t { font-size: 15px; line-height: 1.55; margin: 0; }
+.card__fig { border-left: 1px solid var(--rule); padding-left: 16px; align-self: start; }
+.card__num { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.card__lab { font-size: 13px; line-height: 1.4; color: var(--ink-2); margin: 6px 0 0; }
+.card__src { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+.card__src a, .callout__lab a { color: var(--blue); }
+.nav { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; }
+.nav button { min-height: 40px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 2px; background: none; color: var(--ink); font: 600 13px/1 var(--sans); cursor: pointer; }
+.nav button:disabled { opacity: .4; cursor: default; }
+.nav button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* riquadro della tappa, in primo piano sulla scena */
+.callout { position: absolute; z-index: 4; top: 12px; width: min(300px, 42%); max-height: calc(100% - 24px); overflow: auto;
+  background: var(--tip-bg); border: 1px solid var(--rule); border-radius: 2px; padding: 12px 14px 13px; font-size: 13px; line-height: 1.45;
+  opacity: 0; transform: translateY(6px); transition: opacity 200ms ease, transform 200ms ease; pointer-events: none; }
+.callout.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.callout.l { left: 12px; } .callout.r { right: 12px; }
+.callout__k { font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 3px; padding-right: 30px; }
+.callout h3 { font: 700 18px/1.15 var(--serif); color: var(--title); margin: 0 0 6px; }
+.callout p { margin: 0; }
+.callout__fig { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.callout__num { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.callout__lab { color: var(--ink-2); font-size: 12px; margin-top: 3px; }
+.callout__x { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-2); font: 400 22px/1 var(--sans); cursor: pointer; }
+.callout__x:focus-visible, .callout__more:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.callout__more { display: none; }
+.lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+.lead line { stroke: var(--ink); stroke-width: 0.75; }
+.lead circle { fill: var(--ink); }
+@media (min-width: 560px) { .card.is-dup { display: none; } }
+@media (max-width: 559px) {
+  .callout { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 48%; padding: 10px 12px; }
+  .callout .t, .callout__lab { display: none; }
+  .callout__fig { margin-top: 6px; padding-top: 6px; display: flex; align-items: baseline; gap: 12px; justify-content: space-between; }
+  .callout__num { font-size: 19px; }
+  .callout__more { display: inline-block; border: 0; background: none; color: var(--blue); font: 600 13px/1 var(--sans); padding: 8px 0; cursor: pointer; white-space: nowrap; }
+}
+@media (max-width: 559px) {
+  .stage { aspect-ratio: 1 / 1.05; }
+  .card { grid-template-columns: minmax(0, 1fr); }
+  .card__fig { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 10px; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="../assets/radar.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Dal giacimento ai fornelli, il viaggio del gas liquefatto</h1>
+    <p class="r-sub">Le nove tappe della filiera del gas naturale liquefatto (GNL), dall'estrazione fino alle case. Scegli una tappa o tocca la scena; trascina per ruotare la vista</p>
+  </header>
+
+  <figure class="stage is-grab" id="stage" role="img" aria-label="Scena tridimensionale della filiera del GNL: a sinistra il paese produttore con pozzo, impianto di trattamento e di liquefazione; al centro il mare con una metaniera; a destra un rigassificatore galleggiante ormeggiato al largo, collegato con un tubo flessibile e una condotta sottomarina alla costa e alla rete del gas, che arriva fino alla cucina di una casa">
+    <div class="loading" id="loading">Caricamento della scena…</div>
+    <div class="pins" id="pins"></div>
+    <svg class="lead" id="lead" aria-hidden="true"><line id="lead-l"/><circle id="lead-c" r="2"/></svg>
+    <aside class="callout r" id="callout" aria-live="polite">
+      <button type="button" class="callout__x" id="call-x" aria-label="Chiudi il riquadro">×</button>
+      <p class="callout__k" id="call-k"></p>
+      <h3 id="call-title"></h3>
+      <p class="t" id="call-text"></p>
+      <div class="callout__fig"><div><div class="callout__num" id="call-num"></div><div class="callout__lab" id="call-lab"></div></div>
+        <button type="button" class="callout__more" id="call-more">Leggi la scheda ↓</button></div>
+    </aside>
+    <div class="hint" id="hint">Trascina per ruotare · rotellina o due dita per lo zoom</div>
+  </figure>
+
+  <div class="scrub">
+    <input type="range" id="scrub" min="0" max="800" step="1" value="0" aria-label="Percorri la filiera: trascina avanti o indietro fra le tappe 1 e 9">
+    <div class="ticks" id="ticks"></div>
+    <div class="scrub__lab" aria-hidden="true"><span>← Dal giacimento</span><span>Trascina per scorrere avanti e indietro</span><span>Alla casa →</span></div>
+  </div>
+
+  <div class="steps" id="steps" role="toolbar" aria-label="Tappe della filiera"></div>
+
+  <article class="card" id="card" aria-live="polite">
+    <div>
+      <p class="card__k" id="c-k"></p>
+      <h2 id="c-title"></h2>
+      <p class="t" id="c-text"></p>
+    </div>
+    <aside class="card__fig">
+      <div class="card__num" id="c-num"></div>
+      <p class="card__lab" id="c-lab"></p>
+      <p class="card__src" id="c-src"></p>
+    </aside>
+  </article>
+  <div class="nav">
+    <button type="button" id="prev">← Precedente</button>
+    <button type="button" id="next">Successiva →</button>
+    <button type="button" id="all">Vista d'insieme</button>
+  </div>
+
+  <p class="r-note">La scena è uno schema di principio, non in scala: ogni terminale ha una propria configurazione. Lo schema di ormeggio al largo (boa, linee composite, pile a suzione, riser e PLEM) è una delle soluzioni usate per le FSRU in mare aperto</p>
+
+  <footer class="r-foot">
+    <span>Fonte: EIA, GIIGNL, IGU – World LNG Report 2026, Snam, Cdp, Regione Emilia-Romagna, OSTI (archivio del Dipartimento dell'Energia Usa), LNG Industry, Dm 16 aprile 2008. Le fonti di ogni tappa sono collegate nella scheda</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+{
+const R = window.Radar;
+const stage = document.getElementById("stage");
+const pinsEl = document.getElementById("pins");
+const reduced = R.reduced;
+
+/* ---------- Profilo del terreno (sezione x/y), uguale per tutta la profondità z ---------- */
+const PROF = [[-66, 1.5], [-27, 1.5], [-24.5, -9], [26, -9], [38, -0.6], [40, 1.5], [90, 1.5]];
+function groundY(x) {
+  for (let i = 1; i < PROF.length; i++) {
+    const [x0, y0] = PROF[i - 1], [x1, y1] = PROF[i];
+    if (x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  return 1.5;
+}
+const ZH = 16; // metà profondità del blocco
+const SX0 = -26.5, SX1 = 38.8; // estensione del mare
+function wave(x, z, t) {
+  return 0.2 * Math.sin(0.33 * x + 1.05 * t) + 0.13 * Math.sin(0.45 * z - 0.8 * t + 0.12 * x) + 0.06 * Math.sin(1.2 * x + 0.9 * z + 1.9 * t);
+}
+
+/* ---------- Renderer, scena, camera ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+renderer.domElement.setAttribute("tabindex", "-1");
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1.6, 1, 900);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 14;
+controls.maxDistance = 320;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.enablePan = true;
+controls.screenSpacePanning = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8e91, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-30, 60, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 100, top: 40, bottom: -40, near: 1, far: 200 });
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+/* ---------- Materiali e aiuti ---------- */
+const mats = {};
+function M(hex, o) { const k = hex + JSON.stringify(o || {}); return mats[k] || (mats[k] = new THREE.MeshStandardMaterial(Object.assign({ color: hex, flatShading: true, roughness: 0.75, metalness: 0.05 }, o))); }
+const C = { white: 0xf4f4f2, light: 0xd7d8da, mid: 0xb1b4b8, grey: 0x8a8e91, dark: 0x616467, ink: 0x333536,
+  blue1: 0x132856, blue2: 0x1354d9, blue3: 0x3f8bed, blue4: 0x76b7f7, steel: 0x9aa0a6, land: 0xcfd3c2, sand: 0xd3c7a8 };
+function add(parent, geo, mat, x, y, z, ry) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry;
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (rt, rb, h, s) => new THREE.CylinderGeometry(rt, rb, h, s || 14);
+const UP = new THREE.Vector3(0, 1, 0);
+function strut(parent, a, b, r, mat) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  const m = add(parent, cyl(r, r, d.length(), 6), mat, 0, 0, 0);
+  m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m;
+}
+function tube(parent, pts, r, mat, seg) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  return add(parent, new THREE.TubeGeometry(curve, seg || 64, r, 8, false), mat, 0, 0, 0);
+}
+const groups = [];
+function group(step) { const g = new THREE.Group(); g.userData.step = step; scene.add(g); groups[step] = g; return g; }
+
+/* ---------- Terreno: blocco estruso con sezione a vista ---------- */
+{
+  const sh = new THREE.Shape();
+  sh.moveTo(PROF[0][0], -14);
+  PROF.forEach(([x, y]) => sh.lineTo(x, y));
+  sh.lineTo(PROF[PROF.length - 1][0], -14); sh.lineTo(PROF[0][0], -14);
+  let geo = new THREE.ExtrudeGeometry(sh, { depth: ZH * 2, bevelEnabled: false, steps: 1 });
+  geo.translate(0, 0, -ZH);
+  geo = geo.toNonIndexed(); geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), nz = Math.abs(nor.getZ(i)), ny = nor.getY(i);
+    if (nz > 0.9) c.set(y > -3 ? 0xa99a7c : y > -9.5 ? 0x948669 : 0x7d725b); // sezione: strati
+    else if (ny > 0.2 && y > 1.2) c.set(C.land);
+    else if (ny > 0.2) c.set(C.sand);
+    else c.set(0x7d725b);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  m.receiveShadow = true; scene.add(m);
+  // strade sulla terraferma
+  add(scene, box(30, 0.05, 1.4), M(C.mid), -45, 1.53, 7.5).receiveShadow = true;
+  add(scene, box(49, 0.05, 1.8), M(C.mid), 65.5, 1.53, 9.6);
+}
+
+/* ---------- Mare animato ---------- */
+const seaMat = new THREE.MeshStandardMaterial({ color: C.blue3, transparent: true, opacity: 0.55, roughness: 0.18, metalness: 0.1, flatShading: true, side: THREE.DoubleSide, depthWrite: false });
+const seaGeo = new THREE.PlaneGeometry(SX1 - SX0, ZH * 2, 110, 50);
+seaGeo.rotateX(-Math.PI / 2); seaGeo.translate((SX0 + SX1) / 2, 0, 0);
+const sea = new THREE.Mesh(seaGeo, seaMat); sea.renderOrder = 2; scene.add(sea);
+const seaBase = seaGeo.attributes.position.array.slice();
+const wallMat = new THREE.MeshStandardMaterial({ color: C.blue3, transparent: true, opacity: 0.28, roughness: 0.4, side: THREE.DoubleSide, depthWrite: false });
+const NW = 110, walls = [];
+for (const z of [ZH - 0.02, -ZH + 0.02]) {
+  const g = new THREE.PlaneGeometry(1, 1, NW, 1), p = g.attributes.position;
+  for (let i = 0; i <= NW; i++) {
+    const x = SX0 + (SX1 - SX0) * i / NW;
+    p.setXYZ(i, x, 0, z); p.setXYZ(NW + 1 + i, x, Math.min(groundY(x), 0) - 0.02, z);
+  }
+  g.computeVertexNormals();
+  const w = new THREE.Mesh(g, wallMat); w.renderOrder = 1; scene.add(w); walls.push({ g, z });
+}
+function updateSea(t) {
+  const p = seaGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.array[i * 3 + 1] = wave(seaBase[i * 3], seaBase[i * 3 + 2], t);
+  p.needsUpdate = true;
+  for (const { g, z } of walls) {
+    const q = g.attributes.position;
+    for (let i = 0; i <= NW; i++) q.setY(i, wave(q.getX(i), z, t));
+    q.needsUpdate = true;
+  }
+}
+
+/* ---------- 1 · Produzione: pozzo e giacimento ---------- */
+{
+  const g = group(1), X = -57, Z = 13.2, st = M(C.dark);
+  add(g, box(4, 0.6, 4), M(C.mid), X, 1.8, Z);
+  const legs = [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]];
+  legs.forEach(([a, b]) => strut(g, [X + a, 2.1, Z + b], [X + a * 0.2, 10, Z + b * 0.2], 0.09, st));
+  for (const h of [4, 6, 8]) {
+    const k = 1 - (h - 2.1) / 7.9 * 0.8;
+    for (let i = 0; i < 4; i++) { const a = legs[i], b = legs[(i + 1) % 4]; strut(g, [X + a[0] * k, h, Z + a[1] * k], [X + b[0] * k, h, Z + b[1] * k], 0.06, st); }
+  }
+  add(g, box(1, 0.5, 1), M(C.blue2), X, 10.2, Z);
+  add(g, box(2.5, 1.4, 2), M(C.white), X + 3.5, 2.2, Z - 1);
+  // giacimento in sezione: roccia serbatoio con il gas sotto una "trappola" di roccia impermeabile
+  const flat = (shape, color, dz) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.position.set(X, 0, ZH + dz); g.add(m); return m; };
+  const arch = (x0, y0, yc, x1, y1) => { const sh = new THREE.Shape(); sh.moveTo(x0, y0); sh.quadraticCurveTo(0, yc, x1, y1); return sh; };
+  const rock = arch(-9, -10, -6.4, 9, -10); rock.lineTo(9, -12.6); rock.quadraticCurveTo(0, -9, -9, -12.6); rock.closePath();
+  flat(rock, 0xc2a878, 0.02);                                   // roccia serbatoio (porosa)
+  const gas = arch(-7.4, -9.3, -5.2, 7.4, -9.3); gas.closePath();
+  flat(gas, C.blue3, 0.03);                                     // gas nei pori
+  const cap = arch(-9, -8.6, -4.2, 9, -8.6); cap.lineTo(9, -10); cap.quadraticCurveTo(0, -6.4, -9, -10); cap.closePath();
+  flat(cap, 0x5d584c, 0.04);                                    // roccia di copertura
+  for (let i = 0; i < 26; i++) {                                // pori
+    const a = (i * 2.399) % 6.283, r = Math.sqrt((i + 0.5) / 26);
+    const px = Math.cos(a) * r * 6, py = -8.1 + Math.sin(a) * r * 0.75 - Math.abs(px) * 0.08;
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.11, 8), new THREE.MeshBasicMaterial({ color: C.blue1 })); d.position.set(X + px, py, ZH + 0.05); g.add(d);
+  }
+  const bore = add(g, box(0.22, 9.9, 0.04), M(C.ink), X, -3.4, ZH + 0.06); bore.castShadow = false;
+}
+/* ---------- 2 · Trattamento ---------- */
+{
+  const g = group(2), X = -46, Z = 1;
+  add(g, box(10, 0.4, 8), M(C.mid), X, 1.7, Z);
+  [[-3, -2, 5.5], [-1.6, -2, 4.5], [-3, 1.5, 6.5]].forEach(([dx, dz, h]) => add(g, cyl(0.55, 0.55, h), M(C.white), X + dx, 1.9 + h / 2, Z + dz));
+  [[1.6, -2], [3.4, -2]].forEach(([dx, dz]) => add(g, new THREE.SphereGeometry(1, 16, 12), M(C.white), X + dx, 3.2, Z + dz));
+  add(g, box(4, 1.6, 2.2), M(C.light), X + 2.4, 2.7, Z + 2);
+  add(g, box(9, 0.3, 0.6), M(C.steel), X, 3.9, Z - 3.5);
+  tube(g, [[-56.5, 1.75, 14.5], [-55, 1.75, 11], [-52, 1.75, 6], [-49, 1.75, 2]], 0.18, M(C.blue2), 30);
+}
+/* ---------- 3 · Liquefazione, serbatoi, pontile ---------- */
+{
+  const g = group(3), X = -36, Z = -2;
+  add(g, box(14, 0.4, 13), M(C.mid), X, 1.7, Z);
+  for (const dz of [-3.2, 3.2]) {
+    add(g, cyl(2.8, 2.8, 3.6, 28), M(C.white), X - 2.5, 3.7, Z + dz);
+    const d = add(g, new THREE.SphereGeometry(2.8, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(C.white), X - 2.5, 5.5, Z + dz);
+    d.scale.y = 0.35;
+  }
+  add(g, box(2, 5, 2), M(C.light), X + 3, 4.4, Z - 3);
+  add(g, box(2, 4, 2), M(C.light), X + 3, 3.9, Z);
+  add(g, cyl(0.2, 0.25, 9, 8), M(C.dark), X + 5.5, 6.4, Z + 4.5);
+  g.userData.flame = add(g, new THREE.ConeGeometry(0.35, 1.1, 8), M(0xff7f7b, { emissive: 0xe63633, emissiveIntensity: 1.2 }), X + 5.5, 11.4, Z + 4.5);
+  // pontile di carico
+  add(g, box(5, 0.35, 1.2), M(C.mid), -26.5, 1.2, -6.5);
+  for (const px of [-28, -26, -24.4]) add(g, cyl(0.15, 0.15, 10), M(C.dark), px, -3.8, -6.5);
+  add(g, box(3, 0.35, 3), M(C.mid), -23, 1.2, -6.5);
+  for (const dz of [-0.8, 0.6]) strut(g, [-23, 1.4, -6.5 + dz], [-21.5, 3.2, -6.5 + dz], 0.12, M(C.blue2));
+  tube(g, [[-33, 1.9, -2], [-29, 1.4, -5], [-23, 1.4, -6.5]], 0.2, M(C.blue2), 24);
+}
+/* ---------- Navi ---------- */
+function hull(g, L, W, H, mat) {
+  const s = new THREE.Shape();
+  s.moveTo(-L / 2, -W / 2); s.lineTo(L / 2 - W * 0.9, -W / 2); s.quadraticCurveTo(L / 2, -W / 2, L / 2 + 0.3, 0);
+  s.quadraticCurveTo(L / 2, W / 2, L / 2 - W * 0.9, W / 2); s.lineTo(-L / 2, W / 2); s.lineTo(-L / 2, -W / 2);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2); geo.translate(0, -H * 0.55, 0);
+  return add(g, geo, mat, 0, 0, 0);
+}
+// 4 · Metaniera a serbatoi sferici
+const carrier = group(4);
+{
+  const g = carrier;
+  hull(g, 17, 3, 2, M(C.ink));
+  add(g, box(17, 0.1, 3), M(C.blue1), -0.15, -0.95, 0).castShadow = false;
+  add(g, box(16.3, 0.15, 2.8), M(C.dark), -0.2, 0.92, 0);
+  for (let i = 0; i < 4; i++) {
+    const d = add(g, new THREE.SphereGeometry(1.25, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(C.white), -4.2 + i * 3, 1, 0);
+    add(g, cyl(1.3, 1.3, 0.3, 20), M(C.light), -4.2 + i * 3, 1.05, 0);
+    d.castShadow = true;
+  }
+  add(g, box(2.2, 2, 2.6), M(C.white), -7, 2, 0);
+  add(g, cyl(0.25, 0.3, 1, 8), M(C.blue2), -7.6, 3.4, 0);
+}
+// 5 · FSRU
+const fsru = group(5);
+const FX = 12, FZ = 2.2;
+{
+  const g = fsru;
+  hull(g, 19, 3.4, 2.2, M(C.blue2));
+  add(g, box(19, 0.12, 3.4), M(C.blue1), -0.15, -1.05, 0).castShadow = false;
+  add(g, box(18.4, 0.15, 3.2), M(C.dark), -0.2, 1.05, 0);
+  add(g, box(12, 0.9, 2.2), M(C.white), -0.5, 1.6, 0);
+  for (let i = 0; i < 4; i++) add(g, box(0.15, 0.4, 2.3), M(C.light), -5.5 + i * 3.2, 2.2, 0);
+  add(g, box(2.4, 2.4, 3), M(C.white), -8, 2.3, 0);
+  add(g, box(2.6, 0.3, 3.3), M(C.light), -8, 3.6, 0);
+  add(g, cyl(0.28, 0.32, 1.1, 8), M(C.ink), -8.7, 4.2, 0);
+  // modulo di rigassificazione a prua
+  add(g, box(3, 1.4, 2.6), M(C.light), 6.5, 1.8, 0);
+  for (let i = 0; i < 3; i++) add(g, cyl(0.22, 0.22, 2.4, 8), M(C.steel), 5.6 + i * 0.9, 2.9, 0.6);
+  add(g, cyl(0.6, 0.6, 1.6, 12), M(C.grey), 9.2, 0.2, 0);
+  g.position.set(FX, 0, FZ);
+}
+/* ---------- 6 · Ormeggio: boa, linee, pile a suzione, supporto ---------- */
+const BX = FX + 9.2, BZ = FZ, BY = -2.4;
+{
+  const g = group(6), seab = groundY(BX);
+  add(g, cyl(0.7, 1.3, 1.4, 14), M(0xf2c14e), BX, BY, BZ);
+  add(g, cyl(0.25, 0.25, 1.5, 8), M(C.dark), BX, BY + 1.4, BZ);
+  add(g, cyl(2.4, 2.6, 0.5, 20), M(C.dark), BX, seab + 0.25, BZ);
+  add(g, cyl(1.2, 1.2, 0.3, 16), M(C.grey), BX, seab + 0.6, BZ);
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) / n * Math.PI * 2, px = BX + Math.cos(a) * 10, pz = BZ + Math.sin(a) * 8.5;
+    const py = groundY(px);
+    add(g, cyl(0.6, 0.6, 1.1, 12), M(C.mid), px, py + 0.35, pz);
+    add(g, cyl(0.62, 0.62, 0.12, 12), M(C.blue2), px, py + 0.92, pz);
+    const pts = [];
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12, x = BX + (px - BX) * t, z = BZ + (pz - BZ) * t;
+      let y = BY - 0.4 + (py + 0.9 - BY + 0.4) * t - 1.6 * Math.sin(Math.PI * t) * (1 - t * 0.3);
+      pts.push([x, Math.max(y, groundY(x) + 0.12), z]);
+    }
+    tube(g, pts, 0.06, M(C.ink), 40);
+  }
+}
+/* ---------- 7 · Riser, PLEM, condotta ---------- */
+const PX = 28.2, PZ = 4.4;
+{
+  const g = group(7), py = groundY(PX);
+  const yel = M(0xf2c14e);
+  tube(g, [[BX, BY - 0.7, BZ], [BX + 0.8, -5.8, BZ + 0.6], [BX + 2.4, -4.7, BZ + 1.2], [BX + 4.2, -7.3, BZ + 1.8], [PX - 1, py + 0.5, PZ], [PX, py + 0.5, PZ]], 0.2, yel, 80);
+  for (let i = 0; i < 5; i++) add(g, cyl(0.32, 0.32, 0.5, 10), M(C.blue1), BX + 1.6 + i * 0.45, -5 + Math.sin(i / 4 * Math.PI) * 0.35, BZ + 0.9 + i * 0.12).rotation.z = Math.PI / 2.4;
+  add(g, box(2.6, 0.3, 1.8), M(C.dark), PX, py + 0.15, PZ);
+  add(g, box(2, 0.7, 1.2), M(0xf2a33a), PX, py + 0.65, PZ);
+  for (const dx of [-0.6, 0, 0.6]) add(g, cyl(0.15, 0.15, 0.5, 8), M(C.ink), PX + dx, py + 1.2, PZ);
+  const pts = [];
+  for (let x = PX + 1.3; x <= 46; x += 1.2) pts.push([x, groundY(x) + 0.22, PZ + (x > 42 ? (x - 42) * 0.5 : 0)]);
+  tube(g, pts, 0.2, M(C.mid), 80);
+}
+/* ---------- Autocisterna ---------- */
+function tanker() {
+  const t = new THREE.Group(), y = 0.24; // raggio delle ruote
+  const inox = new THREE.MeshStandardMaterial({ color: 0xe4e7ea, metalness: 0.55, roughness: 0.22 });
+  const band = new THREE.MeshStandardMaterial({ color: 0xb9bec3, metalness: 0.5, roughness: 0.3 });
+  const tyre = M(0x222324), hub = M(0xc9cdd1), cab = M(0xeceeef), glass = M(0x2a3440, { roughness: 0.3 }), frame = M(0x55595d);
+  const wheel = (x, z) => { const w = add(t, cyl(y, y, 0.18, 14), tyre, x, y, z); w.rotation.x = Math.PI / 2;
+    const h = add(t, cyl(0.12, 0.12, 0.19, 10), hub, x, y, z); h.rotation.x = Math.PI / 2; };
+  // trattore
+  add(t, box(1.6, 0.22, 0.86), frame, 2.55, 0.42, 0);
+  add(t, box(0.78, 1.05, 1.0), cab, 2.95, 1.05, 0);            // cabina
+  add(t, box(0.55, 0.32, 0.96), cab, 2.86, 1.72, 0);           // tetto alto
+  add(t, box(0.02, 0.4, 0.86), glass, 3.345, 1.27, 0);          // parabrezza
+  for (const z of [-0.505, 0.505]) add(t, box(0.42, 0.3, 0.02), glass, 3.05, 1.3, z); // finestrini
+  add(t, box(0.08, 0.22, 1.0), frame, 3.36, 0.55, 0);          // paraurti
+  for (const z of [-0.47, 0.47]) { add(t, box(0.42, 0.2, 0.08), frame, 2.15, 0.55, z); wheel(3.0, z); wheel(2.15, z); }
+  add(t, cyl(0.06, 0.06, 0.6, 8), frame, 2.42, 1.3, 0.36);      // scarico
+  // semirimorchio: telaio, cisterna, fasce, passi d'uomo, passerella, scaletta
+  add(t, box(5.3, 0.16, 0.6), frame, -0.55, 0.5, 0);
+  for (const x of [-2.4, -1.2, 0, 1.2]) add(t, box(0.12, 0.3, 0.7), frame, x, 0.66, 0);
+  const shell = add(t, cyl(0.5, 0.5, 4.7, 32), inox, -0.55, 1.12, 0); shell.rotation.z = Math.PI / 2; shell.scale.z = 0.96;
+  for (const [x, dir] of [[-2.9, -1], [1.8, 1]]) {
+    const cap = add(t, new THREE.SphereGeometry(0.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), inox, x, 1.12, 0);
+    cap.rotation.z = -dir * Math.PI / 2; cap.scale.set(0.96, 0.32, 1); cap.scale.set(1, 0.32, 0.96);
+  }
+  for (let k = 0; k < 6; k++) { const r = add(t, cyl(0.508, 0.508, 0.04, 32), band, -2.6 + k * 0.82, 1.12, 0); r.rotation.z = Math.PI / 2; r.scale.z = 0.96; }
+  for (let k = 0; k < 4; k++) add(t, cyl(0.15, 0.17, 0.1, 14), band, -2.2 + k * 1.15, 1.66, 0);
+  for (const z of [-0.26, 0.26]) {
+    strut(t, [-2.85, 1.82, z], [1.6, 1.82, z], 0.012, band);
+    for (let k = 0; k < 6; k++) strut(t, [-2.8 + k * 0.88, 1.6, z], [-2.8 + k * 0.88, 1.82, z], 0.01, band);
+  }
+  for (const z of [-0.16, 0.16]) strut(t, [-3.12, 0.55, z], [-3.0, 1.8, z], 0.014, band);
+  for (let k = 0; k < 6; k++) strut(t, [-3.11 + k * 0.02, 0.7 + k * 0.2, -0.16], [-3.11 + k * 0.02, 0.7 + k * 0.2, 0.16], 0.01, band);
+  for (const z of [-0.47, 0.47]) { for (const x of [-2.55, -2.0, -1.45]) wheel(x, z); add(t, box(1.7, 0.06, 0.12), frame, -2.0, 0.55, z); }
+  // paraurti posteriore con catadiottri e luci
+  add(t, box(0.08, 0.32, 1.0), M(0x8a8e91), -3.2, 0.46, 0);
+  for (const z of [-0.3, 0.3]) { add(t, box(0.02, 0.07, 0.3), M(0xf2a33a, { emissive: 0xf2a33a, emissiveIntensity: 0.4 }), -3.245, 0.58, z);
+    add(t, box(0.02, 0.07, 0.12), M(0xd1452f, { emissive: 0xd1452f, emissiveIntensity: 0.5 }), -3.245, 0.44, z * 1.25); }
+  t.traverse(o => { if (o.isMesh && o.material.emissiveIntensity > 0) o.userData.ownEm = "y"; });
+  return t;
+}
+
+/* ---------- 8 · Rete e usi finali ---------- */
+const trucks = [];
+{
+  const g = group(8), y0 = 1.5, net = M(C.blue2);
+  add(g, box(4, 1.6, 3), M(C.white), 47.5, y0 + 0.8, 6.5);
+  add(g, box(3, 0.3, 2), M(C.steel), 47.5, y0 + 0.2, 3.5);
+  tube(g, [[46, y0 + 0.2, 6.4], [50, y0 + 0.2, 4], [54, y0 + 0.2, -1], [60, y0 + 0.2, -3], [68, y0 + 0.2, -3.4], [75, y0 + 0.2, -4.6]], 0.15, net, 50);
+  tube(g, [[50, y0 + 0.2, 4], [56, y0 + 0.2, 6], [63, y0 + 0.2, 4]], 0.15, net, 30);
+  tube(g, [[54, y0 + 0.2, -1], [52, y0 + 0.2, -7]], 0.12, net, 12);
+  // città
+  for (let i = 0; i < 12; i++) {
+    const x = 77 + (i % 4) * 2.7, z = -10.5 + Math.floor(i / 4) * 2.7, h = 1.2 + ((i * 7) % 4) * 0.6;
+    add(g, box(1.8, h, 1.8), M(i % 4 ? C.white : C.light), x, y0 + h / 2, z);
+  }
+  // industria
+  add(g, box(6, 2.2, 4), M(C.light), 50, y0 + 1.1, -9);
+  for (const dx of [-2, 0, 2]) add(g, new THREE.BoxGeometry(2, 0.8, 4), M(C.mid), 50 + dx, y0 + 2.4, -9).rotation.z = 0.25;
+  add(g, cyl(0.35, 0.45, 6, 10), M(C.dark), 53.5, y0 + 3, -10.5);
+  // centrale termoelettrica
+  const prof = [[2.4, 0], [1.6, 2.5], [1.3, 4], [1.5, 5.2]].map(([r, h]) => new THREE.Vector2(r, h));
+  add(g, new THREE.LatheGeometry(prof, 24), M(C.light, { side: THREE.DoubleSide }), 66, y0, 3);
+  add(g, box(4, 2.6, 3), M(C.white), 62.5, y0 + 1.3, 6.5);
+  add(g, cyl(0.3, 0.4, 6, 10), M(C.dark), 61, y0 + 3, 8);
+  // autocisterne: trattore stradale + semirimorchio con cisterna in acciaio inox (GNL su gomma)
+  for (let i = 0; i < 2; i++) { const t = tanker(); t.position.set(44 + i * 14, y0, 9.6); g.add(t); trucks.push(t); }
+}
+
+/* ---------- 9 · Casa: cabina di riduzione, rete di distribuzione, contatore, cucina ---------- */
+const burners = [];
+const DX9 = 18.4; // casa e cabina nel quartiere residenziale, lontano dalle fabbriche
+const DIST = [[52.6, 1.65, 14.6], [52.8, 1.2, 15.4], [53.3, 0.8, 0], [57, 0.8, 0], [61, 0.8, 0], [61.5, 1.2, 15.4], [61.8, 1.7, 14.6]];
+{
+  const g = group(9), y0 = 1.5, yel = M(0xf2c14e), wall = M(0xf1f0ec), ZF = ZH + 0.02;
+  const h = new THREE.Group(); h.position.x = DX9; g.add(h);
+  // cabina REMI con recinzione
+  add(h, box(2.6, 1.5, 1.8), M(C.light), 50.8, y0 + 0.75, 14.2);
+  add(h, box(2.8, 0.12, 2), M(C.grey), 50.8, y0 + 1.56, 14.2);
+  for (let k = 0; k < 3; k++) add(h, cyl(0.12, 0.12, 0.8, 8), M(C.steel), 52.5, y0 + 0.4, 13.6 + k * 0.6);
+  // allacciamento dalla rete di trasporto (passa sotto la strada)
+  tube(g, [[63, y0 + 0.2, 4], [66, y0 + 0.2, 5.4], [68.2, y0 + 0.2, 7.9], [68.5, y0 - 0.6, 9.6], [68.6, y0 - 0.6, 11.6], [68.6, y0 + 0.2, 13.4]], 0.13, M(C.blue2), 40);
+  // rete di distribuzione in sezione, sotto il piano stradale
+  tube(h, DIST.map(p => [p[0], p[1], p[2] === 0 ? ZF : p[2]]), 0.16, yel, 90);
+  // casa in sezione: pavimento, pareti (lato strada aperto), tetto a due falde
+  const HX = 64.6, HZ = 14.2;
+  add(h, box(5, 0.2, 3.2), M(C.mid), HX, y0 + 0.1, HZ);
+  add(h, box(5, 2.4, 0.15), wall, HX, y0 + 1.3, HZ - 1.55);
+  for (const dx of [-2.45, 2.45]) add(h, box(0.15, 2.4, 3.2), wall, HX + dx, y0 + 1.3, HZ);
+  const rs = new THREE.Shape(); rs.moveTo(-2.8, 0); rs.lineTo(0, 1.6); rs.lineTo(2.8, 0); rs.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(rs, { depth: 3.5, bevelEnabled: false }); roofGeo.translate(0, 0, -1.75);
+  add(h, roofGeo, M(0xb0574a), HX, y0 + 2.5, HZ);
+  // contatore sulla facciata esterna
+  add(h, box(0.5, 0.6, 0.32), M(C.grey), 61.9, y0 + 0.9, 14.6);
+  add(h, box(0.36, 0.2, 0.02), M(0x2a3440), 61.9, y0 + 1.0, 14.77);
+  tube(h, [[61.8, y0 + 0.2, 14.6], [61.9, y0 + 0.55, 14.6]], 0.08, yel, 6);
+  tube(h, [[61.9, y0 + 1.2, 14.6], [61.9, y0 + 1.6, 14.6], [62.4, y0 + 1.6, 14.4], [63.6, y0 + 1.6, 13.1]], 0.07, yel, 20);
+  // caldaia murale
+  add(h, box(0.7, 0.9, 0.35), M(0xffffff), 63.2, y0 + 1.6, HZ - 1.3);
+  // cucina: mobile con piano cottura e fiamme
+  add(h, box(2.2, 0.9, 0.7), M(C.light), HX + 0.9, y0 + 0.65, HZ - 1.1);
+  add(h, box(1.0, 0.04, 0.6), M(0x2b2c2e), HX + 0.9, y0 + 1.12, HZ - 1.1);
+  tube(h, [[63.6, y0 + 1.6, 13.1], [64.4, y0 + 1.25, 13.0], [65.0, y0 + 1.12, 13.0]], 0.05, yel, 12);
+  const fl = M(0x3f8bed, { emissive: 0x3f8bed, emissiveIntensity: 1.4, transparent: true, opacity: 0.9 });
+  for (const [dx, dz] of [[-0.25, -0.15], [0.25, -0.15], [-0.25, 0.15], [0.25, 0.15]]) {
+    add(h, cyl(0.09, 0.1, 0.05, 10), M(C.ink), HX + 0.9 + dx, y0 + 1.16, HZ - 1.1 + dz);
+    const f = add(h, new THREE.ConeGeometry(0.1, 0.2, 10, 1, true), fl, HX + 0.9 + dx, y0 + 1.27, HZ - 1.1 + dz); f.castShadow = false; burners.push(f);
+  }
+  add(h, cyl(0.2, 0.2, 0.22, 14), M(C.dark), HX + 0.65, y0 + 1.42, HZ - 1.25);          // pentola
+  g.traverse(o => { if (o.isMesh && o.material.emissiveIntensity > 0) o.userData.ownEm = "y"; });
+}
+
+/* ---------- Flussi di gas (particelle lungo i condotti) ---------- */
+const flows = [];
+function flow(pts, n, speed) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, "catmullrom", 0.2);
+  const len = curve.getLength(), mat = M(C.blue4, { emissive: C.blue3, emissiveIntensity: 0.9 }), geo = new THREE.SphereGeometry(0.17, 8, 6), list = [];
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mat); m.userData.ownEm = "y"; scene.add(m); list.push(m); }
+  flows.push({ curve, len, list, speed });
+}
+// dal giacimento, su per il pozzo, fino all'impianto di trattamento
+flow([[-57, -7.4, ZH + 0.1], [-57, 1.6, ZH + 0.1], [-57, 2.2, 14.8], [-56.5, 2.05, 14.5], [-55, 2.05, 11], [-52, 2.05, 6], [-49, 2.05, 2]], 26, 3);
+// dalla FSRU, giù per il riser, nel PLEM e lungo la condotta fino a terra
+{
+  const py = groundY(PX), pts = [[BX, BY + 1.6, BZ], [BX, BY - 0.7, BZ], [BX + 0.8, -5.8, BZ + 0.6], [BX + 2.4, -4.7, BZ + 1.2], [BX + 4.2, -7.3, BZ + 1.8], [PX - 1, py + 0.5, PZ], [PX, py + 0.5, PZ]];
+  for (let x = PX + 2; x <= 46; x += 2) pts.push([x, groundY(x) + 0.22, PZ + (x > 42 ? (x - 42) * 0.5 : 0)]);
+  flow(pts, 34, 3.2);
+}
+// dalla cabina, lungo la rete sotto la strada, fino al contatore e al fornello
+flow([...DIST.slice(0, -1).map(p => [p[0], p[1], p[2] === 0 ? ZH + 0.12 : p[2]]), [61.8, 1.7, 14.75], [61.9, 3.1, 14.75], [62.4, 3.1, 14.4], [63.6, 3.1, 13.1], [64.4, 2.75, 13.0], [65.0, 2.62, 13.0]].map(p => [p[0] + DX9, p[1], p[2]]), 22, 1.6);
+function updateFlows(t) {
+  for (const f of flows) f.list.forEach((m, i) => { m.position.copy(f.curve.getPointAt(((i / f.list.length) + t * f.speed / f.len) % 1)); });
+}
+
+/* ---------- Etichette e tappe ---------- */
+const ANCH = {
+  1: () => [-56.2, 6.5, 13.2], 2: () => [-46, 8.5, 1], 3: () => [-38.5, 7.2, -5.2],
+  4: () => [carrier.position.x - 1, 4.4, carrier.position.z], 5: () => [FX - 2, 5.2, FZ],
+  6: () => [BX + 4.5, -7.4, BZ + 6.5], 7: () => [PX + 0.4, groundY(PX) + 2, PZ], 8: () => [57, 7.5, -3], 9: () => [66.2 + DX9, 5.6, 14.3]
+};
+const REGIONS = [{ t: "Paese produttore", p: [-40, 1.6, ZH] }, { t: "Mare", p: [-12, 0.6, ZH] }, { t: "Paese importatore", p: [66, 1.6, ZH] },
+  { t: "Roccia di copertura", p: [-50.5, -7.9, ZH], step: 1 }, { t: "Gas nella roccia serbatoio", p: [-57, -9.1, ZH], step: 1 }, { t: "Pozzo", p: [-55.6, -2, ZH], step: 1 },
+  { t: "Cabina Remi", p: [51.4 + DX9, 3.6, 14.2], step: 9 }, { t: "Rete di distribuzione", p: [57 + DX9, 0.05, ZH], step: 9 },
+  { t: "Contatore", p: [61.4 + DX9, 3.3, 14.6], step: 9 }];
+// vista di ciascuna tappa: punto guardato, direzione e distanza della camera
+const VIEW = {
+  0: { t: [11, -3, 0], dir: [-0.35, 0.62, 1], d: 0 },
+  1: { t: [-55, -2.5, 12], dir: [-0.12, 0.32, 1], d: 46 }, 2: { t: [-45, 3, 1], dir: [-0.45, 0.6, 1], d: 40 },
+  3: { t: [-33, 3, -3], dir: [-0.2, 0.65, 1], d: 46 }, 4: { t: null, dir: [-0.5, 0.55, 1], d: 44 },
+  5: { t: [FX + 1, 1, FZ], dir: [0.45, 0.5, 1], d: 46 }, 6: { t: [BX, -5.5, BZ], dir: [0.1, 0.22, 1], d: 50 },
+  7: { t: [PX + 4, -5, PZ], dir: [-0.15, 0.2, 1], d: 44 },
+  8: { t: [62, 2, 0], dir: [0.3, 0.75, 1], d: 66 },
+  9: { t: [58.4 + DX9, 2, 13.5], dir: [0.04, 0.28, 1], d: 42 }
+};
+
+let rows = [], cur = 0, pins = [], regions = [];
+const v3 = new THREE.Vector3();
+function project(p) {
+  v3.set(p[0], p[1], p[2]).project(camera);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  return { x: (v3.x * 0.5 + 0.5) * w, y: (-v3.y * 0.5 + 0.5) * h, vis: v3.z < 1 };
+}
+function placeLabels() {
+  pins.forEach((el, i) => {
+    const q = project(ANCH[i + 1]());
+    el.style.display = q.vis ? "" : "none";
+    el.style.transform = `translate(${Math.round(q.x - 11)}px,${Math.round(q.y - 11)}px)`;
+  });
+  regions.forEach((el, i) => {
+    const rg = REGIONS[i];
+    el.style.visibility = rg.step && rg.step !== cur ? "hidden" : (!rg.step && cur ? "hidden" : "visible");
+    const q = project(rg.p);
+    el.style.transform = `translate(${Math.round(q.x - el.offsetWidth / 2)}px,${Math.round(q.y + 6)}px)`;
+  });
+}
+
+/* ---------- Camera: transizioni fra le viste ---------- */
+let tween = null;
+function overviewDist() {
+  const a = camera.aspect, vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * a);
+  return Math.min(300, Math.max(110, 84 / Math.tan(hf / 2)));
+}
+function viewFor(n) {
+  const v = VIEW[n], t = v.t ? new THREE.Vector3(...v.t) : carrier.position.clone().add(new THREE.Vector3(2, 0, 0));
+  const nar = stage.clientWidth < 520 ? 1.35 : 1;
+  const d = v.d ? v.d * nar : (nar > 1 ? 215 : overviewDist());
+  const dir = n === 0 && nar > 1 ? [-1, 1.15, 0.8] : v.dir;
+  const p = new THREE.Vector3(...dir).normalize().multiplyScalar(d).add(t);
+  return { p, t };
+}
+function goTo(n, instant) {
+  const { p, t } = viewFor(n);
+  follow = n === 4;
+  if (instant || reduced) { camera.position.copy(p); controls.target.copy(t); controls.update(); tween = null; return; }
+  follow = n === 4;
+  tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, s: performance.now(), dur: 1400, follow: n === 4 };
+}
+let follow = false; const lastC = new THREE.Vector3();
+controls.addEventListener("start", () => { tween = null; follow = false; });
+const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+/* ---------- Evidenziazione del gruppo attivo ---------- */
+const RED = new THREE.Color(0xe63633);
+function highlight(n) {
+  groups.forEach((g, i) => {
+    if (!g) return;
+    g.traverse(o => {
+      if (!o.isMesh || !o.material.emissive) return;
+      if (!o.userData.base) { o.material = o.material.clone(); o.userData.base = true; }
+      if (o.material.emissive && !o.userData.ownEm) o.userData.ownEm = o.material.emissiveIntensity > 0 ? "y" : "n";
+      if (o.userData.ownEm === "y") return;
+      o.material.emissive.copy(i === n ? RED : new THREE.Color(0));
+      o.material.emissiveIntensity = i === n ? 0.28 : 0;
+    });
+  });
+}
+
+/* ---------- Riquadro in primo piano ---------- */
+const call = document.getElementById("callout"), leadL = document.getElementById("lead-l"), leadC = document.getElementById("lead-c");
+const SIDE = { 1: "r", 2: "r", 3: "r", 4: "r", 5: "l", 6: "l", 7: "l", 8: "l", 9: "r" };
+let open = false, ox = 0, oy = 0, tox = 0, toy = 0;
+function layoutCallout() {
+  // la scena si sposta nella parte libera, così il riquadro non copre l'elemento della tappa
+  if (!open) { tox = toy = 0; return; }
+  if (stage.clientWidth < 560) { tox = 0; toy = (call.offsetHeight + 8) / 2; }
+  else { const cw = call.offsetWidth + 12; tox = SIDE[cur] === "l" ? -cw / 2 : cw / 2; toy = 0; }
+}
+// fonti dal CSV: "Etichetta <url> + Altra fonte" → collegamenti diretti
+function srcNodes(f) {
+  const frag = document.createDocumentFragment();
+  f.split(" + ").forEach((part, i) => {
+    if (i) frag.append(", ");
+    const m = part.match(/^(.*?)\s*<(https?:[^>]+)>$/);
+    if (m) { const a = document.createElement("a"); a.href = m[2]; a.textContent = m[1]; a.target = "_blank"; a.rel = "noopener"; frag.append(a); }
+    else frag.append(part);
+  });
+  return frag;
+}
+function openCallout(r) {
+  open = !!r;
+  call.classList.toggle("is-on", open);
+  if (r) {
+    call.className = "callout is-on " + SIDE[cur];
+    document.getElementById("call-k").textContent = `Tappa ${r.n} di ${rows.length} · ${r.fase}`;
+    document.getElementById("call-title").textContent = r.titolo;
+    document.getElementById("call-text").textContent = r.testo;
+    document.getElementById("call-num").textContent = r.dato;
+    const lab = document.getElementById("call-lab"); lab.textContent = r.dato_testo + " (fonte: "; lab.append(srcNodes(r.fonte), ")");
+    call.scrollTop = 0;
+  }
+  document.getElementById("hint").style.visibility = open ? "hidden" : "";
+  pinsEl.classList.toggle("has-call", open);
+  layoutCallout();
+}
+function placeLead() {
+  if (!open || !cur) { leadL.style.display = leadC.style.display = "none"; return; }
+  const q = project(ANCH[cur]()), sr = stage.getBoundingClientRect(), cr = call.getBoundingClientRect();
+  const l = cr.left - sr.left, t = cr.top - sr.top, rr = l + cr.width, b = t + cr.height;
+  const px = Math.max(l, Math.min(rr, q.x)), py = Math.max(t, Math.min(b, q.y));
+  const show = q.vis && Math.hypot(q.x - px, q.y - py) > 16;
+  leadL.style.display = leadC.style.display = show ? "" : "none";
+  // la linea arriva al bordo del pallino numerato
+  const dx = q.x - px, dy = q.y - py, dl = Math.hypot(dx, dy) || 1;
+  leadL.setAttribute("x1", px); leadL.setAttribute("y1", py);
+  leadL.setAttribute("x2", q.x - dx / dl * 13); leadL.setAttribute("y2", q.y - dy / dl * 13);
+  leadC.setAttribute("cx", px); leadC.setAttribute("cy", py);
+}
+document.getElementById("call-x").addEventListener("click", () => openCallout(null));
+document.getElementById("call-more").addEventListener("click", () => document.getElementById("card").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }));
+
+/* ---------- Interfaccia ---------- */
+const stepsEl = document.getElementById("steps");
+const $ = id => document.getElementById(id);
+function select(n, opts) {
+  cur = n;
+  stepsEl.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(i + 1 === n)));
+  pins.forEach((p, i) => p.classList.toggle("is-on", i + 1 === n));
+  highlight(n);
+  if (n > 0) setScrub((n - 1) * 100); else setScrub(0);
+  ticksEl.querySelectorAll("button").forEach((t, i) => t.classList.toggle("is-on", i + 1 === n));
+  const r = rows[n - 1];
+  openCallout(r);
+  $("card").classList.toggle("is-dup", !!r);
+  if (r) {
+    $("c-k").textContent = `Tappa ${r.n} di ${rows.length} · ${r.fase}`;
+    $("c-title").textContent = r.titolo; $("c-text").textContent = r.testo;
+    $("c-num").textContent = r.dato; $("c-lab").textContent = r.dato_testo; $("c-src").textContent = "Fonte: "; $("c-src").append(srcNodes(r.fonte));
+    const b = stepsEl.children[n - 1];
+    if (b && !(opts && opts.noScroll)) stepsEl.scrollTo({ left: b.offsetLeft - stepsEl.offsetLeft - 8, behavior: reduced ? "auto" : "smooth" });
+  } else {
+    $("c-k").textContent = "Vista d'insieme"; $("c-title").textContent = "Nove tappe, tre luoghi";
+    $("c-text").textContent = "A sinistra il paese produttore, dove il gas viene estratto, depurato e liquefatto; al centro la traversata in metaniera; a destra il paese importatore, dove un rigassificatore galleggiante riporta il GNL allo stato gassoso e lo invia alla rete, fino alle case. Scegli una tappa per avvicinarti";
+    $("c-num").textContent = "1/600"; $("c-lab").textContent = "Il volume del GNL rispetto al gas in condizioni standard: è il motivo per cui conviene trasportarlo via nave"; $("c-src").textContent = "Fonte: "; $("c-src").append(srcNodes("EIA – Liquefied natural gas <https://www.eia.gov/energyexplained/natural-gas/liquefied-natural-gas.php>"));
+  }
+  $("prev").disabled = n <= 1; $("next").disabled = n >= rows.length;
+  goTo(n, opts && opts.instant);
+}
+
+/* ---------- Cursore: percorre la scena avanti e indietro ---------- */
+const scrub = document.getElementById("scrub"), ticksEl = document.getElementById("ticks");
+function setScrub(v) { scrub.value = v; scrub.style.setProperty("--p", (v / 8) + "%"); }
+function scrubTo(v, settle) {
+  const f = 1 + v / 100, a = Math.floor(f), b = Math.min(9, a + 1), u = f - a;
+  const A = viewFor(a), B = viewFor(b);
+  tween = null; follow = false;
+  if (open) openCallout(null);
+  camera.position.lerpVectors(A.p, B.p, u); controls.target.lerpVectors(A.t, B.t, u); controls.update();
+  const n = Math.round(f);
+  pins.forEach((p, i) => p.classList.toggle("is-on", i + 1 === n));
+  ticksEl.querySelectorAll("button").forEach((t, i) => t.classList.toggle("is-on", i + 1 === n));
+  scrub.style.setProperty("--p", (v / 8) + "%");
+  if (settle) select(n);
+}
+scrub.addEventListener("input", () => scrubTo(+scrub.value, false));
+scrub.addEventListener("change", () => scrubTo(+scrub.value, true));
+
+/* ---------- Puntatore: hover e clic sulla scena ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const pickables = () => groups.filter(Boolean);
+function stepAt(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables(), true)[0];
+  let o = hit && hit.object;
+  while (o && !o.userData.step) o = o.parent;
+  return o ? o.userData.step : 0;
+}
+let down = null;
+renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const s = stepAt(e); if (s && s !== cur) select(s);
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse" || e.buttons) return;
+  const s = stepAt(e); stage.classList.toggle("is-hot", !!s); stage.classList.toggle("is-grab", !s);
+});
+
+/* ---------- Animazione ---------- */
+// Rotta: la nave non gira mai su se stessa vicino a pontile o FSRU. Si stacca in retromarcia
+// (come con i rimorchiatori), ruota in un bacino di evoluzione in acque libere e riparte in avanti.
+const JP = [[-6, -7.3], [-9.5, -7.3], [-11, -9.5], [-14.5, -9.5]];   // bacino -> pontile (prua a ovest)
+const FP = [[-6, -7.3], [0, -7.3], [4, FZ - 3.6], [FX, FZ - 3.6]];   // bacino -> fianco della FSRU (prua a est)
+function pose(P, u) {
+  const m = 1 - u, b = (k) => m * m * m * P[0][k] + 3 * m * m * u * P[1][k] + 3 * m * u * u * P[2][k] + u * u * u * P[3][k];
+  const d = (k) => 3 * m * m * (P[1][k] - P[0][k]) + 6 * m * u * (P[2][k] - P[1][k]) + 3 * u * u * (P[3][k] - P[2][k]);
+  return { x: b(0), z: b(1), ry: Math.atan2(-d(1), d(0)) };
+}
+const sm = u => u * u * (3 - 2 * u);
+const ROUTE = [
+  [6, () => pose(JP, 1)],                                            // carico al pontile
+  [8, s => pose(JP, 1 - sm(s))],                                     // si stacca in retromarcia
+  [9, s => Object.assign(pose(JP, 0), { ry: Math.PI * (1 - sm(s)) })], // ruota nel bacino
+  [11, s => pose(FP, sm(s))],                                        // traversata fino alla FSRU
+  [8, () => pose(FP, 1)],                                            // trasferimento del GNL
+  [11, s => pose(FP, 1 - sm(s))],                                    // si stacca in retromarcia
+  [9, s => Object.assign(pose(FP, 0), { ry: Math.PI * sm(s) })],     // ruota nel bacino
+  [8, s => pose(JP, sm(s))]                                          // rientra al pontile
+];
+const ROUTE_T = ROUTE.reduce((a, r) => a + r[0], 0);
+function carrierAt(t) {
+  let k = t % ROUTE_T;
+  for (const [dur, f] of ROUTE) { if (k < dur) return f(k / dur); k -= dur; }
+  return pose(JP, 1);
+}
+let visible = true, t0 = performance.now(), last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!visible || !rows.length) return;
+  const t = reduced ? 0 : (now - t0) / 1000;
+  updateSea(t); updateFlows(t);
+  if (Math.abs(tox - ox) + Math.abs(toy - oy) > 0.2 || camera.view === null) {
+    ox += (tox - ox) * (reduced ? 1 : 0.12); oy += (toy - oy) * (reduced ? 1 : 0.12);
+    camera.setViewOffset(stage.clientWidth, stage.clientHeight, ox, oy, stage.clientWidth, stage.clientHeight);
+  }
+  const c = carrierAt(reduced ? 0 : t);
+  carrier.position.set(c.x, wave(c.x, c.z, t) * 0.8, c.z); carrier.rotation.set(0.02 * Math.sin(t * 0.9), c.ry, 0.015 * Math.sin(t * 0.7));
+  fsru.position.y = wave(FX, FZ, t) * 0.6; fsru.rotation.x = 0.012 * Math.sin(t * 0.8);
+  const fl = groups[3].userData.flame; fl.scale.set(1, 0.85 + 0.25 * Math.sin(t * 9) * Math.sin(t * 3.3), 1);
+  burners.forEach((b, i) => b.scale.set(1, 0.8 + 0.3 * Math.abs(Math.sin(t * 7 + i * 1.7)), 1));
+  trucks.forEach((tr, i) => {
+    const x = 44.5 + ((t * 2 + i * 21) % 42); tr.position.x = x;
+    tr.scale.setScalar(Math.max(0.001, Math.min(1, (x - 44.5) / 1.2, (86.6 - x) / 1.2)));   // entrano e escono ai capi della strada
+  });
+  if (tween) {
+    const u = Math.min(1, (now - tween.s) / tween.dur), e = ease(u);
+    if (tween.follow) { const v = viewFor(4); tween.p1 = v.p; tween.t1 = v.t; }
+    camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e);
+    if (u >= 1) tween = null;
+  } else if (follow) {
+    // la camera accompagna la metaniera in movimento
+    v3.copy(carrier.position).sub(lastC); camera.position.add(v3); controls.target.add(v3);
+  }
+  lastC.copy(carrier.position);
+  controls.update();
+  renderer.render(scene, camera);
+  placeLabels(); placeLead();
+}
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.setViewOffset(w, h, ox, oy, w, h);
+  layoutCallout();
+  if (!tween) goTo(cur, true);
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; }); io.observe(stage);
+
+/* ---------- Dati ---------- */
+R.loadCSV("../data/tappe.csv").then(data => {
+  rows = data;
+  stepsEl.innerHTML = "";
+  rows.forEach((r, i) => {
+    const b = document.createElement("button"); b.type = "button";
+    const n = document.createElement("i"); n.textContent = r.n; b.append(n, document.createTextNode(r.fase));
+    b.addEventListener("click", () => select(i + 1)); stepsEl.append(b);
+    const p = document.createElement("button"); p.type = "button"; p.className = "pin";
+    p.setAttribute("aria-label", `Tappa ${r.n}: ${r.fase}`);
+    const pb = document.createElement("b"); pb.textContent = r.n; const ps = document.createElement("span"); ps.textContent = r.fase;
+    p.append(pb, ps); p.addEventListener("click", () => (cur === i + 1 && !open) ? openCallout(rows[i]) : select(i + 1)); pinsEl.append(p); pins.push(p);
+  });
+  scrub.max = (rows.length - 1) * 100;
+  rows.forEach((r, i) => {
+    const t = document.createElement("button"); t.type = "button"; t.textContent = r.n; t.tabIndex = -1;
+    t.setAttribute("aria-hidden", "true"); t.style.left = `calc(11px + (100% - 22px) * ${i / (rows.length - 1)})`;
+    t.addEventListener("click", () => select(i + 1)); ticksEl.append(t);
+  });
+  REGIONS.forEach(rg => { const d = document.createElement("div"); d.className = "region"; d.textContent = rg.t; pinsEl.append(d); regions.push(d); });
+  $("loading").remove();
+  resize();
+  select(0, { instant: true, noScroll: true });
+  requestAnimationFrame(frame);
+  R.scheduleHeight();
+}).catch(err => R.fail(stage, err));
+
+$("prev").addEventListener("click", () => select(Math.max(1, cur - 1)));
+$("next").addEventListener("click", () => select(Math.min(rows.length, cur + 1)));
+$("all").addEventListener("click", () => select(0));
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input,textarea")) return;
+  if (e.key === "ArrowRight") select(Math.min(rows.length, cur + 1));
+  if (e.key === "ArrowLeft" && cur > 1) select(cur - 1);
+});
+}
+</script>
+</body>
+</html>

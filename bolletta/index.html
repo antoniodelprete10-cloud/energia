@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomia della bolletta del gas – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>
+  .bill {
+    position: relative;
+    margin-top: 26px;
+    background: var(--tip-bg);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bill__top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; border-bottom: 2px solid var(--ink); }
+  .bill__brand { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .bill__brand small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; margin-top: 1px; }
+  .bill__tag { margin-left: auto; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 2px; padding: 3px 6px; white-space: nowrap; }
+  .bill__sec { padding: 14px 16px 4px; }
+  .bill__h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-2); margin: 0 0 8px; }
+  .bill table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .bill th { font-size: 11px; font-weight: 600; color: var(--ink-2); text-align: right; padding: 0 0 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .bill th:first-child { text-align: left; padding-left: 0; }
+  .bill td { padding: 8px 0 8px 8px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  .bill td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+  .bill td .sw { margin-right: 7px; vertical-align: -1px; }
+  .bill td.var { font-weight: 600; }
+  .bill tr.is-hot td { font-weight: 600; }
+  .bill tr.is-hot td.var { color: var(--red); }
+  .bill .muted { color: var(--ink-2); }
+  .bill__cut { position: relative; height: 0; border-top: 1.5px dashed var(--grey-4); margin: 14px 0 0; }
+  .bill__cut::before, .bill__cut::after { content: ""; position: absolute; top: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 1px solid var(--rule); }
+  .bill__cut::before { left: -9px; clip-path: inset(0 0 0 50%); }
+  .bill__cut::after { right: -9px; clip-path: inset(0 50% 0 0); }
+  .bill__tot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px 6px; }
+  .bill__tot div { font-size: 12px; color: var(--ink-2); }
+  .bill__tot b { display: block; font-size: 26px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+  .bill__tot .now b { color: var(--ink); }
+  .bill__tot span.u { font-size: 15px; font-weight: 600; }
+  .bill__stamp {
+    margin: 10px 16px 16px; display: flex; align-items: last baseline; flex-wrap: wrap; gap: 2px 10px;
+    border: 2px solid var(--red); border-radius: 3px; padding: 8px 12px; color: var(--red);
+  }
+  .bill__stamp b { font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+  .bill__stamp span { font-size: 13px; line-height: 1.35; color: var(--ink); }
+  @media (max-width: 519px) {
+    .hide-s { display: none; }
+    .bill__top { align-items: flex-start; }
+    .bill__top, .bill__sec, .bill__tot { padding-left: 12px; padding-right: 12px; }
+    .bill__stamp { margin-left: 12px; margin-right: 12px; }
+    .bill table { font-size: 12px; }
+    .bill td .sw { margin-right: 5px; }
+    .bill__tot b { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%</h1>
+    <p class="r-sub">Prezzo del gas per la famiglia tipo del Servizio di tutela della vulnerabilità (1.100 metri cubi l'anno), diviso per voce come nel quadro sintetico della bolletta, e spesa annua calcolata ai prezzi di novembre 2025 e di novembre 2026</p>
+  </header>
+
+  <section class="bill" id="bill" aria-label="Bolletta del gas di esempio per la famiglia tipo">
+    <div class="bill__top">
+      <span id="bill-ic"></span>
+      <div class="bill__brand">Bolletta gas<small id="bill-who">Famiglia tipo · 1.100 m³ l'anno</small></div>
+      <span class="bill__tag">Esempio<span class="hide-s"> Radar</span></span>
+    </div>
+
+    <div class="bill__sec">
+      <p class="bill__h">Composizione del prezzo</p>
+      <figure class="r-chart" id="stack" style="margin:0"></figure>
+    </div>
+
+    <div class="bill__sec">
+      <p class="bill__h">Quadro sintetico · spesa annua ai prezzi del mese, in euro</p>
+      <table id="tab"><thead></thead><tbody></tbody></table>
+    </div>
+
+    <div class="bill__cut" aria-hidden="true"></div>
+    <div class="bill__tot" id="tot"></div>
+    <div class="bill__stamp" id="stamp"><b id="stamp-num">&nbsp;</b><span id="stamp-label"></span></div>
+  </section>
+
+  <p class="r-note">Prezzi di riferimento Arera, in centesimi di euro al metro cubo, per il cliente tipo del Servizio di tutela della vulnerabilità (consumo di 1.100 metri cubi l'anno), il servizio riservato ai clienti vulnerabili. La spesa annua non è quanto pagato in dodici mesi: è una proiezione calcolata da Radar moltiplicando il prezzo del singolo mese per il consumo annuo. Le imposte comprendono accise, addizionale regionale e Iva: Arera ne pubblica solo il totale. Per novembre 2025 il valore delle imposte è ricavato per differenza tra il totale e le altre voci. La bolletta è un'illustrazione, non il documento di un fornitore</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Arera</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var V = [
+    { k: "Approvvigionamento del gas", short: "Acquisto gas", color: "var(--red)", ink: "var(--on-dark)" },
+    { k: "Vendita al dettaglio", short: "Vendita", color: "var(--red-4)", ink: "var(--on-light)" },
+    { k: "Trasporto e gestione del contatore", short: "Trasporto e contatore", color: "var(--blue-2)", ink: "var(--bg)" },
+    { k: "Oneri di sistema", short: "Oneri di sistema", color: "var(--blue-4)", ink: "var(--ink)" },
+    { k: "Imposte", short: "Imposte", color: "var(--grey-3)", ink: "var(--on-dark)" }
+  ];
+  function eur(v) { return fmt(v, 2); }
+  function sgn(v) { return (v > 0 ? "+" : "") + fmt(v, 1) + "%"; }
+
+  d3.select("#bill-ic").html(R.iconHTML("flame", 30));
+
+  R.loadCSV("../data/bolletta-gas.csv").then(function (rows) {
+    var data = rows.map(function (r) {
+      var d = { k: r["Periodo"], tot: R.num(r["Totale"]), smc: R.num(r["Consumo annuo (Smc)"]) };
+      d.year = d.tot / 100 * d.smc;
+      var acc = 0;
+      d.parts = V.map(function (v) { var p = { v: v, val: R.num(r[v.k]), d: d }; p.x0 = acc; acc += p.val; p.x1 = acc; p.year = p.val / 100 * d.smc; return p; });
+      return d;
+    });
+    var a = data[0], b = data[data.length - 1];
+    var growth = b.tot / a.tot - 1, delta = b.year - a.year;
+
+    d3.select("#title").text("Per la famiglia tipo vulnerabile la bolletta del gas sale del " + fmt(growth * 100, 0) + "%");
+    d3.select("#bill-who").text("Famiglia tipo · " + fmt(b.smc, 0) + " m³ l'anno · Servizio di tutela della vulnerabilità");
+
+    // ---- quadro sintetico (tabella) ----
+    var narrowNow = function () { return R.isNarrow(document.getElementById("bill").getBoundingClientRect().width); };
+    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    function shortP(k) { return k.replace("Novembre ", "Nov. "); }
+    function renderTable(phase) {
+      var n = narrowNow();
+      d3.select("#tab thead").html("<tr><th>Voce</th><th>" + (n ? shortP(a.k) : a.k) + "</th><th>" + (n ? shortP(b.k) : b.k) + "</th><th>Var.</th></tr>");
+      var tr = d3.select("#tab tbody").selectAll("tr").data(V.map(function (v, j) { return { v: v, pa: a.parts[j], pb: b.parts[j], j: j }; }))
+        .join("tr").classed("is-hot", function (r) { return r.j === 0; });
+      tr.html(function (r) {
+        var ch = r.pb.val / r.pa.val - 1;
+        return '<td><i class="sw" style="background:' + r.v.color + '"></i>' + (n ? r.v.short : r.v.k) + "</td>" +
+          '<td class="muted">' + eur(r.pa.year) + "</td>" +
+          '<td class="cnt" data-v="' + r.pb.year + '">' + eur(r.pb.year) + "</td>" +
+          '<td class="var">' + (Math.abs(ch) < 0.0005 ? "=" : sgn(ch * 100)) + "</td>";
+      });
+      tr.selectAll("td.cnt").each(function () { var v = +this.getAttribute("data-v"); R.countUp(d3.select(this), v, eur, phase); });
+    }
+
+    // ---- totali e timbro ----
+    var nT = R.isNarrow(document.getElementById("bill").getBoundingClientRect().width);
+    d3.select("#tot").html(
+      '<div>Spesa annua ai prezzi di · ' + (nT ? shortP(a.k) : a.k.toLowerCase()) + '<b><span id="tot-a"></span> <span class="u">€</span></b>' + fmt(a.tot, 2) + " c€ al m³</div>" +
+      '<div class="now">Spesa annua ai prezzi di · ' + (nT ? shortP(b.k) : b.k.toLowerCase()) + '<b><span id="tot-b"></span> <span class="u">€</span></b>' + fmt(b.tot, 2) + " c€ al m³</div>");
+    d3.select("#stamp-label").text("su base annua per la famiglia tipo, se i prezzi di " + b.k.toLowerCase() + " restassero fermi per dodici mesi (" + sgn(growth * 100) + " sul prezzo al metro cubo)");
+    var stampNum = d3.select("#stamp-num"), fs = function (v) { return "+" + fmt(v, 0) + " €"; };
+
+    // ---- barre impilate dentro la bolletta ----
+    var host = document.getElementById("stack");
+    var tip = R.tooltip(host);
+    var clear = function () {};
+    R.dismissOutside(host, function () { tip.hide(); clear(); });
+    var firstRun = true;
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W + 32);
+      if (firstRun || phase !== "pre") {
+        renderTable(phase);
+        R.countUp(d3.select("#tot-a"), a.year, eur, phase);
+        R.countUp(d3.select("#tot-b"), b.year, eur, phase);
+        R.countUp(stampNum, delta, fs, phase);
+        firstRun = false;
+      }
+      var labW = narrow ? 0 : 66;
+      var m = { top: 2, right: narrow ? 2 : 74, bottom: 2, left: labW };
+      var bh = narrow ? 24 : 26, rowH = narrow ? bh + 24 : bh + 12;
+      var H = m.top + m.bottom + rowH * data.length;
+      var w = W - m.left - m.right;
+      var x = d3.scaleLinear().domain([0, d3.max(data, function (d) { return d.tot; })]).range([0, w]);
+      var yTop = function (i) { return i * rowH + (narrow ? 18 : (rowH - bh) / 2); };
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barre impilate: il prezzo del gas per la famiglia tipo passa da " + fmt(a.tot, 2) + " centesimi al metro cubo a " +
+          a.k.toLowerCase() + " a " + fmt(b.tot, 2) + " a " + b.k.toLowerCase() + ". La materia prima sale da " + fmt(a.parts[0].val, 2) +
+          " a " + fmt(b.parts[0].val, 2) + " centesimi.");
+      svg.append("title").text("Composizione del prezzo del gas per la famiglia tipo, centesimi di euro al metro cubo");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+
+      g.append("g").selectAll("text").data(data).join("text").attr("class", "tick-label")
+        .attr("x", narrow ? 0 : -labW).attr("y", function (d, i) { return narrow ? yTop(i) - 6 : yTop(i) + bh / 2; })
+        .attr("dy", narrow ? 0 : "0.35em")
+        .style("fill", function (d) { return d === b ? "var(--ink)" : null; })
+        .style("font-weight", function (d) { return d === b ? 600 : null; })
+        .text(function (d) { return shortP(d.k); });
+
+      var GAP = 2, segs = [];
+      data.forEach(function (d, i) { d.parts.forEach(function (p, j) { segs.push({ p: p, i: i, j: j, lastSeg: j === d.parts.length - 1 }); }); });
+      function segPath(s, t) {
+        var x0 = x(s.p.x0) * t, x1 = x(s.p.x1) * t;
+        var ww = Math.max(0, x1 - x0 - (s.lastSeg ? 0 : GAP));
+        if (s.lastSeg) return R.barPathH(x0, yTop(s.i), ww, bh, 2);
+        return "M" + x0 + "," + yTop(s.i) + "h" + ww + "v" + bh + "h" + (-ww) + "Z";
+      }
+      var bars = g.append("g").selectAll("path").data(segs).join("path").attr("class", "mark").style("fill", function (s) { return s.p.v.color; });
+      R.enter(bars, phase,
+        function (s) { s.attr("d", function (q) { return segPath(q, 0); }); },
+        function (s) {
+          if (s.attrTween) s.attrTween("d", function (q) { return function (t) { return segPath(q, t); }; });
+          else s.attr("d", function (q) { return segPath(q, 1); });
+        });
+      var inLab = g.append("g").selectAll("text").data(segs.filter(function (s) { return x(s.p.x1) - x(s.p.x0) > (narrow ? 30 : 36); }))
+        .join("text").attr("class", "val-label mark")
+        .attr("x", function (s) { return x(s.p.x0) + 6; }).attr("y", function (s) { return yTop(s.i) + bh / 2; }).attr("dy", "0.35em")
+        .style("fill", function (s) { return s.p.v.ink; })
+        .text(function (s) { return fmt(s.p.val, narrow ? 0 : 1); });
+      R.enter(inLab, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.8);
+      var tots = g.append("g").selectAll("text").data(data).join("text").attr("class", "val-label")
+        .attr("x", function (d) { return narrow ? x(d.tot) : x(d.tot) + 8; })
+        .attr("y", function (d, i) { return narrow ? yTop(i) - 6 : yTop(i) + bh / 2; })
+        .attr("dy", narrow ? 0 : "0.35em").attr("text-anchor", narrow ? "end" : "start")
+        .text(function (d) { return fmt(d.tot, 2) + (narrow ? " c€/m³" : " c€"); });
+      R.enter(tots, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.8);
+
+      clear = function () { bars.classed("is-dimmed", false); inLab.classed("is-dimmed", false); };
+      g.append("g").selectAll("path").data(segs).join("path").attr("class", "hit")
+        .attr("d", function (s) { return "M" + x(s.p.x0) + "," + (yTop(s.i) - 4) + "H" + x(s.p.x1) + "v" + (bh + 8) + "H" + x(s.p.x0) + "Z"; })
+        .on("pointerenter pointerdown", function (ev, s) {
+          bars.classed("is-dimmed", function (q) { return q.j !== s.j; });
+          inLab.classed("is-dimmed", function (q) { return q.j !== s.j; });
+          tip.show(R.tipHTML({
+            title: s.p.v.k + " · " + s.p.d.k.toLowerCase(),
+            value: fmt(s.p.val, 2), unit: "c€/m³",
+            rows: [["Quota sul totale", R.pct(s.p.val / s.p.d.tot)], ["All'anno", eur(s.p.year) + " €"]]
+          }), m.left + (x(s.p.x0) + x(s.p.x1)) / 2, m.top + yTop(s.i));
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); clear(); } });
+    });
+  }).catch(function (e) { R.fail("#stack", e); });
+})();
+</script>
+</body>
+</html>

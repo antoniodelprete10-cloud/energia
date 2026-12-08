@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il nuovo planisfero del Gnl – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>
+  .ctrl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 22px 0 10px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .seg button { font: 500 13px var(--sans); color: var(--ink-2); background: transparent; border: 0; padding: 6px 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--rule); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .seg--small button { font-size: 12px; padding: 5px 10px; }
+  .globe { position: relative; border-radius: 4px; overflow: hidden; background: #05080e; touch-action: pan-y; }
+  .globe svg { display: block; }
+  .globe text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .g-lab { font-size: 12px; font-weight: 600; fill: #f2f2f2; paint-order: stroke; stroke: #05080e; stroke-width: 3.5px; stroke-linejoin: round; }
+  .g-sub { font-size: 11px; font-weight: 400; fill: #b9c2cc; }
+  .flow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .flow-dash { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.1; stroke-dasharray: 2 9; animation: flow 1.6s linear infinite; pointer-events: none; }
+  @keyframes flow { to { stroke-dashoffset: -22; } }
+  @media (prefers-reduced-motion: reduce) { .flow-dash { animation: none; } }
+  .g-hint { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: #9aa4ae; pointer-events: none; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin-top: 22px; }
+  .card { border-top: 2px solid var(--rule); padding-top: 8px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; color: var(--ink); }
+  .card h3 .v { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .card.is-hot { border-top-color: var(--red); }
+  .card.is-hot h3 .v { color: var(--red); }
+  @media (max-width: 519px) { .cards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Dagli Stati Uniti il 72% del Gnl importato dall'Italia</h1>
+    <p class="r-sub" id="sub">Importazioni italiane di gas naturale liquefatto (solo Gnl, non il gas dei gasdotti) per Paese di origine, in miliardi di metri cubi, gennaio-ottobre 2025 e gennaio-ottobre 2026. Lo spessore delle frecce è proporzionale ai volumi</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <div class="ctrl">
+    <div class="seg" id="per" role="group" aria-label="Periodo"></div>
+    <div class="seg seg--small" id="view" role="group" aria-label="Inquadratura"></div>
+  </div>
+  <figure class="r-chart globe" id="map" style="margin:0"><span class="g-hint" id="hint">Trascina per ruotare il globo</span></figure>
+
+  <div class="cards" id="cards"></div>
+
+  <p class="r-note">Volumi Eurostat in milioni di metri cubi di gas, senza conversioni; il Paese è quello di origine del Gnl. Chi vende o possiede il gas può essere un'altra società: lo spiegano le schede. Le rotte sono indicative e terminano in un punto generico al largo dell'Italia: i dati non dicono in quale rigassificatore sia arrivato ciascun carico. Mauritania e Senegal sono uniti: Eurostat attribuisce loro volumi identici, coerenti con il giacimento Greater Tortue che i due Paesi condividono. Dati 2025 e 2026 provvisori</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Eurostat (importazioni mensili di gas naturale, nrg_ti_gasm), Edison, Arera. Mappa: Natural Earth</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var f1 = function (v) { return fmt(v, 1); };
+  var HUB = [11.8, 40.0];
+  var GIB = [[-5.6, 35.95], [2, 37.4], [8.5, 38.3], HUB];
+  var WAF = [[-10, 4.8], [-18.5, 13], [-18.5, 26], [-11, 34.6]].concat(GIB);
+  var NORD = [[3, 58], [-6, 50], [-10, 44], [-10, 37]].concat(GIB);
+  var MAIN = [
+    { k: "Stati Uniti", col: "Stati Uniti", color: "#f04850", lab: [-96, 33],
+      route: [[-93.9, 29.7], [-88, 25.8], [-82.5, 24.2], [-79.8, 25.6], [-74, 29], [-55, 33.5], [-30, 36], [-10, 36.2]].concat(GIB) },
+    { k: "Qatar", col: "Qatar", color: "#d7d8da", lab: [51.5, 22],
+      route: [[51.6, 25.9], [56.4, 26.5], [58.6, 23.6], [58.8, 17.6], [51.5, 13.6], [43.4, 12.6], [38.6, 19.5], [34.2, 26.6], [32.6, 29.9], [32.4, 31.5], [26, 33.7], [19, 35.5], [15.3, 36.3], [12, 37.4], HUB] },
+    { k: "Algeria", col: "Algeria", color: "#b1b4b8", lab: [1, 30.5], route: [[-0.3, 35.9], [4.5, 38.4], [8, 38.7], HUB] }
+  ];
+  var OTHER = {
+    TT: { lab: [-61, 12], route: [[-61, 10.6], [-55, 15], [-35, 30], [-12, 35.8]].concat(GIB) },
+    NG: { lab: [7, 6], route: [[6.9, 4.2], [2, 3.3]].concat(WAF) },
+    GQ: { lab: [9.5, 2], route: [[8.6, 3.4], [5, 2.5]].concat(WAF) },
+    CD: { lab: [12, -5], route: [[11.5, -5], [8, -3], [0, 1]].concat(WAF) },
+    MRSN: { lab: [-16, 16.5], route: [[-17.2, 15.8], [-18.5, 20], [-18.5, 26], [-11, 34.6]].concat(GIB) },
+    EG: { lab: [31, 30], route: [[30.9, 31.6], [25, 33.6], [16, 35.6], [12, 37.4], HUB] },
+    ES: { lab: [-1, 38.5], route: [[-0.98, 37.6], [3, 38.2], [8, 38.7], HUB] },
+    RU: { lab: [72, 69], route: [[72, 71.3], [60, 74], [40, 72], [20, 71.5], [8, 64]].concat(NORD) },
+    NO: { lab: [24, 68.5], route: [[23.7, 70.7], [15, 69], [4, 62]].concat(NORD) }
+  };
+  var VIEWS = [
+    { k: "globo", lab: "Globo", rot: [20, -25], z: 0.92 },
+    { k: "atlantico", lab: "Atlantico", rot: [35, -33], z: 1.2 },
+    { k: "italia", lab: "Italia", rot: [-12, -41], z: 5.2 }
+  ];
+  var PERIODS = [{ k: "Gen-ott 2025", lab: "Gen.-ott. 2025" }, { k: "Gen-ott 2026", lab: "Gen.-ott. 2026" }];
+
+  Promise.all([
+    R.loadCSV("../data/gnl-italia.csv"), R.loadCSV("../data/gnl-chi.csv"), R.loadCSV("../data/terminali-gnl.csv"), R.loadCSV("../data/gnl-italia-altri.csv"),
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(function (r) { return r.json(); })
+  ]).then(function (res) {
+    var main = {}; res[0].forEach(function (r) { main[r["Periodo"]] = r; });
+    var chi = {}; res[1].forEach(function (r) { chi[r["Origine"]] = r["Testo"]; });
+    var term = res[2].map(function (r) { return { k: r["Terminale"], loc: r["Località"], ll: [+r["Lon"], +r["Lat"]], note: r["Nota"] }; });
+    // flussi: tre principali + ogni altro Paese (Mauritania e Senegal uniti: stesso giacimento)
+    var others = {};
+    res[3].forEach(function (r) {
+      var c = r["Codice"] === "MR" || r["Codice"] === "SN" ? "MRSN" : r["Codice"];
+      var nm = c === "MRSN" ? "Mauritania e Senegal" : r["Paese"];
+      others[c] = others[c] || { k: nm, code: c, color: "#8a8e91", minor: true, v: {} };
+      others[c].v[r["Periodo"]] = (others[c].v[r["Periodo"]] || 0) + R.num(r["Gnl (mld m3)"]);
+    });
+    var FL = MAIN.map(function (o) { o.v = {}; PERIODS.forEach(function (p) { o.v[p.k] = R.num(main[p.k][o.col]); }); return o; });
+    Object.keys(others).forEach(function (c) { var o = others[c]; o.lab = OTHER[c].lab; o.route = OTHER[c].route; FL.push(o); });
+    PERIODS.forEach(function (p) {
+      var sumO = d3.sum(FL.filter(function (o) { return o.minor; }), function (o) { return o.v[p.k] || 0; });
+      if (Math.abs(sumO - R.num(main[p.k]["Altri Paesi"])) > 0.003) console.error("Altri non torna", p.k, sumO);
+    });
+    var world = res[4], land = topojson.feature(world, world.objects.countries);
+    function tot(k) { return d3.sum(FL, function (o) { return o.v[k] || 0; }); }
+    function sh(o, k) { return (o.v[k] || 0) / tot(k); }
+    var vmax = d3.max(FL, function (o) { return d3.max(PERIODS, function (p) { return o.v[p.k] || 0; }); });
+    var cur = PERIODS[1].k, view = VIEWS[0];
+    var US = FL[0], QA = FL[1];
+
+    d3.select("#title").text("Dagli Stati Uniti il " + fmt(sh(US, "Gen-ott 2026") * 100, 0) + "% del Gnl importato dall'Italia");
+    var bigNum = d3.select("#big-num"), fb = function (v) { return fmt(v, 1) + "%"; };
+    d3.select("#big-label").text("la quota americana sul Gnl importato dall'Italia tra gennaio e ottobre 2026, contro il " + fmt(sh(US, "Gen-ott 2025") * 100, 1) +
+      "% negli stessi mesi del 2025. Il Qatar passa dal " + fmt(sh(QA, "Gen-ott 2025") * 100, 1) + "% al " + fmt(sh(QA, "Gen-ott 2026") * 100, 1) + "%");
+    if (R.reduced) bigNum.text(fb(sh(US, "Gen-ott 2026") * 100)); else { bigNum.text(fb(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, sh(US, "Gen-ott 2026") * 100, fb, "play"); }); }
+
+    function cards() {
+      var t = tot(cur), mins = FL.filter(function (o) { return o.minor && o.v[cur] > 0; }).sort(function (a, b) { return b.v[cur] - a.v[cur]; });
+      var vO = d3.sum(mins, function (o) { return o.v[cur]; });
+      var html = FL.filter(function (o) { return !o.minor; }).map(function (o, i) {
+        return '<div class="card' + (i === 0 ? " is-hot" : "") + '"><h3>' + R.iconHTML("tanker", 20) + o.k + '<span class="v">' + f1(o.v[cur]) + " mld m³ · " + fmt(o.v[cur] / t * 100, 0) + "%</span></h3>" + (chi[o.k] || "") + "</div>";
+      }).join("");
+      html += '<div class="card"><h3>' + R.iconHTML("tanker", 20) + 'Altri Paesi<span class="v">' + f1(vO) + " mld m³ · " + fmt(vO / t * 100, 0) + "%</span></h3>" +
+        (chi["Altri Paesi"] || "") + ": " + mins.map(function (o) { return o.k + " " + fmt(o.v[cur], 2); }).join(", ") + "</div>";
+      d3.select("#cards").html(html);
+    }
+    d3.select("#per").selectAll("button").data(PERIODS).join("button").attr("type", "button").text(function (p) { return p.lab; })
+      .attr("aria-pressed", function (p) { return String(p.k === cur); })
+      .on("click", function (ev, p) { cur = p.k; d3.select("#per").selectAll("button").attr("aria-pressed", function (q) { return String(q.k === cur); }); cards(); update(true); });
+    d3.select("#view").selectAll("button").data(VIEWS).join("button").attr("type", "button").text(function (v) { return v.lab; })
+      .attr("aria-pressed", function (v) { return String(v === view); }).on("click", function (ev, v) { flyTo(v); });
+    cards();
+
+    var host = document.getElementById("map");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+    var W = 0, H = 0, proj, path, svg, gWorld, gFlows, gLabs, gTerm, rot = view.rot.slice(), zoom = view.z, base = 1;
+    function routeGeo(o) { return { type: "LineString", coordinates: o.route }; }
+    function visible(ll) { var r = proj.rotate(); return d3.geoDistance(ll, [-r[0], -r[1]]) < Math.PI / 2 - 0.02; }
+
+    function build(width) {
+      W = width; H = Math.round(W < 520 ? W * 1.05 : Math.min(W * 0.78, 560));
+      base = Math.min(W, H) / 2 - 10;
+      proj = d3.geoOrthographic().clipAngle(90).precision(0.4);
+      path = d3.geoPath(proj);
+      d3.select(host).select("svg").remove();
+      var k26 = "Gen-ott 2026";
+      svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Mappa delle rotte del gas liquefatto importato dall'Italia. Tra gennaio e ottobre 2026 dagli Stati Uniti arrivano " + f1(US.v[k26]) +
+          " miliardi di metri cubi, dal Qatar " + f1(QA.v[k26]) + ", dall'Algeria " + f1(FL[2].v[k26]) + ", dagli altri Paesi " + f1(tot(k26) - US.v[k26] - QA.v[k26] - FL[2].v[k26]));
+      svg.append("title").text("Le rotte del gas naturale liquefatto importato dall'Italia");
+      var defs = svg.append("defs");
+      var gr = defs.append("radialGradient").attr("id", "ocean").attr("cx", "38%").attr("cy", "32%").attr("r", "75%");
+      gr.append("stop").attr("offset", "0%").attr("stop-color", "#1d3f66");
+      gr.append("stop").attr("offset", "60%").attr("stop-color", "#0c2240");
+      gr.append("stop").attr("offset", "100%").attr("stop-color", "#050d1a");
+      var glow = defs.append("radialGradient").attr("id", "atmo").attr("r", "50%");
+      glow.append("stop").attr("offset", "86%").attr("stop-color", "#3f8bed").attr("stop-opacity", 0.35);
+      glow.append("stop").attr("offset", "100%").attr("stop-color", "#3f8bed").attr("stop-opacity", 0);
+      var shade = defs.append("radialGradient").attr("id", "shade").attr("cx", "35%").attr("cy", "30%").attr("r", "80%");
+      shade.append("stop").attr("offset", "55%").attr("stop-color", "#000").attr("stop-opacity", 0);
+      shade.append("stop").attr("offset", "100%").attr("stop-color", "#000").attr("stop-opacity", 0.55);
+      var rng = d3.randomLcg(7), stars = d3.range(90).map(function () { return [rng() * W, rng() * H, rng() * 0.9 + 0.2]; });
+      svg.append("g").selectAll("circle").data(stars).join("circle").attr("cx", function (d) { return d[0]; }).attr("cy", function (d) { return d[1]; })
+        .attr("r", function (d) { return d[2]; }).style("fill", "#cfd8e3").style("opacity", 0.55);
+      svg.append("circle").attr("class", "atmo").style("fill", "url(#atmo)");
+      gWorld = svg.append("g");
+      gWorld.append("path").attr("class", "sphere").datum({ type: "Sphere" }).style("fill", "url(#ocean)");
+      gWorld.append("path").attr("class", "grat").datum(d3.geoGraticule10()).style("fill", "none").style("stroke", "rgba(255,255,255,.07)").attr("stroke-width", 0.6);
+      gWorld.append("g").attr("class", "land").selectAll("path").data(land.features).join("path")
+        .style("fill", function (d) { return d.id === "380" ? "#e9edf2" : (["840", "634", "012"].indexOf(d.id) >= 0 ? "#7f8a86" : "#4b5753"); })
+        .style("stroke", "#0b1a2c").attr("stroke-width", 0.4);
+      gFlows = svg.append("g");
+      gTerm = svg.append("g");
+      svg.append("path").attr("class", "shade").datum({ type: "Sphere" }).style("fill", "url(#shade)").style("pointer-events", "none");
+      gLabs = svg.append("g");
+      var order = FL.slice().reverse();
+      gFlows.selectAll("g.fl").data(order).join("g").attr("class", "fl").each(function (o) {
+        var g = d3.select(this);
+        g.append("path").attr("class", "flow").style("stroke", o.color).style("opacity", o.minor ? 0.8 : 0.92);
+        g.append("path").attr("class", "flow-dash");
+        g.append("path").attr("class", "hit").style("fill", "none").style("stroke", "transparent").attr("stroke-width", 16).style("pointer-events", "stroke")
+          .on("pointerenter pointerdown", function (ev) { showFlow(o, ev); })
+          .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") tip.hide(); });
+      });
+      gTerm.append("circle").attr("class", "hub").attr("r", 4).style("fill", "#f2f2f2").style("stroke", "#05080e").attr("stroke-width", 1.5);
+      gTerm.selectAll("rect.t").data(term).join("rect").attr("class", "t").attr("width", 6).attr("height", 6).style("fill", "#f2f2f2").style("stroke", "#05080e").attr("stroke-width", 1)
+        .style("cursor", "pointer")
+        .on("pointerenter pointerdown", function (ev, t) {
+          var pp = d3.pointer(ev, host);
+          tip.show(R.tipHTML({ title: t.k, value: null, rows: [["Dove", t.loc]], note: t.note }), pp[0], pp[1]);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") tip.hide(); });
+      svg.call(d3.drag().filter(function (ev) { return ev.pointerType !== "touch" && !ev.button; })
+        .on("drag", function (ev) {
+          var k = 70 / (base * zoom);
+          rot = [rot[0] + ev.dx * k, Math.max(-80, Math.min(80, rot[1] - ev.dy * k))];
+          draw();
+        }));
+      draw(); update(false);
+    }
+    function lineW(v) { return !v ? 0 : Math.max(1.2, v / vmax * (W < 520 ? 16 : 24)); }
+    function draw() {
+      proj.translate([W / 2, H / 2]).scale(base * zoom).rotate([rot[0], rot[1]]);
+      var sc = base * zoom;
+      svg.select(".atmo").attr("cx", W / 2).attr("cy", H / 2).attr("r", sc * 1.12).style("display", zoom < 2 ? null : "none");
+      gWorld.select(".sphere").attr("d", path);
+      gWorld.select(".grat").attr("d", path);
+      gWorld.selectAll(".land path").attr("d", path);
+      svg.select(".shade").attr("d", path).style("display", zoom < 2 ? null : "none");
+      gFlows.selectAll("g.fl").each(function (o) { d3.select(this).selectAll("path").attr("d", path(routeGeo(o))); });
+      var hp = proj(HUB);
+      gTerm.select(".hub").attr("cx", hp[0]).attr("cy", hp[1]).style("display", visible(HUB) ? null : "none");
+      gTerm.selectAll("rect.t").attr("x", function (t) { return proj(t.ll)[0] - 3; }).attr("y", function (t) { return proj(t.ll)[1] - 3; })
+        .style("display", function (t) { return visible(t.ll) && zoom > 2.4 ? null : "none"; });
+      labels();
+    }
+    function labels() {
+      var t = tot(cur);
+      gLabs.selectAll("*").remove();
+      FL.forEach(function (o) {
+        var v = o.v[cur] || 0;
+        if (o.minor && (v < 0.25 || W < 520)) return;
+        if (!visible(o.lab)) return;
+        var p = proj(o.lab);
+        if (p[0] < 6 || p[0] > W - 6 || p[1] < 6 || p[1] > H - 6) return;
+        var g = gLabs.append("g").attr("transform", "translate(" + p[0] + "," + p[1] + ")");
+        var right = p[0] < W - 120;
+        if (!o.minor) R.icon(g, "tanker", right ? 0 : -22, -18, 22).style("--ink", "#f2f2f2").style("--bg", "#05080e").style("--grey", "#8a8e91");
+        var dx = o.minor ? 4 : 26;
+        var tx = g.append("text").attr("x", right ? dx : -dx).attr("y", -6).attr("text-anchor", right ? "start" : "end").attr("class", "g-lab");
+        if (o.minor) tx.style("font-weight", 500).style("font-size", "11px");
+        tx.append("tspan").text(o.k);
+        if (W < 520) tx.append("tspan").attr("dx", 4).attr("class", "g-sub").text(fmt(v / t * 100, 0) + "%");
+        else tx.append("tspan").attr("x", right ? dx : -dx).attr("dy", 15).attr("class", "g-sub").text(f1(v) + " mld m³ · " + fmt(v / t * 100, 0) + "%");
+      });
+      if (visible(HUB)) {
+        var q = proj(HUB);
+        gLabs.append("text").attr("class", "g-sub").style("paint-order", "stroke").style("stroke", "#05080e").style("stroke-width", "3px")
+          .attr("x", q[0] + 8).attr("y", q[1] + 14).text(zoom > 2.4 ? "Arrivo indicativo" : "Italia");
+      }
+      if (zoom > 2.4) {
+        term.forEach(function (tt) {
+          if (!visible(tt.ll)) return;
+          var pt = proj(tt.ll), east = tt.ll[0] > 11.5;
+          gLabs.append("text").attr("class", "g-sub").style("paint-order", "stroke").style("stroke", "#05080e").style("stroke-width", "3px")
+            .attr("x", pt[0] + (east ? 8 : -8)).attr("y", pt[1] + 4).attr("text-anchor", east ? "start" : "end").text(tt.loc.replace(/ \(.*\)/, ""));
+        });
+      }
+      d3.select("#hint").text(zoom > 2.4 ? "Quadrati: i cinque rigassificatori. Tocca per i dettagli" : "Trascina per ruotare il globo");
+    }
+    function update(anim) {
+      gFlows.selectAll("g.fl").each(function (o) {
+        var s = d3.select(this).select(".flow"), wv = lineW(o.v[cur]);
+        (anim && !R.reduced ? s.transition().duration(600).ease(R.EASE) : s).attr("stroke-width", wv).style("display", wv ? null : "none");
+        d3.select(this).select(".flow-dash").style("display", wv > 3 ? null : "none");
+        d3.select(this).select(".hit").style("display", wv ? null : "none");
+      });
+      labels(); R.scheduleHeight();
+    }
+    function showFlow(o, ev) {
+      var pp = d3.pointer(ev, host);
+      var rows = PERIODS.map(function (p) { return [p.lab, (o.v[p.k] ? fmt(o.v[p.k], o.minor ? 2 : 1) : "–") + " mld m³"]; });
+      tip.show(R.tipHTML({ title: o.k, value: fmt(o.v[cur] || 0, o.minor ? 2 : 1), unit: "mld m³ di Gnl · " + PERIODS.find(function (p) { return p.k === cur; }).lab.toLowerCase(),
+        rows: rows, note: o.code === "MRSN" ? "Eurostat attribuisce volumi identici ai due Paesi, che condividono il giacimento Greater Tortue" : null }), pp[0], pp[1]);
+    }
+    function flyTo(v) {
+      view = v;
+      d3.select("#view").selectAll("button").attr("aria-pressed", function (q) { return String(q === view); });
+      var ri = d3.interpolate(rot.slice(), v.rot), zi = d3.interpolateNumber(zoom, v.z);
+      if (R.reduced) { rot = v.rot.slice(); zoom = v.z; draw(); return; }
+      d3.select(host).transition("fly").duration(1400).ease(d3.easeCubicInOut).tween("fly", function () { return function (t) { rot = ri(t); zoom = zi(t); draw(); }; });
+    }
+    var lastW = 0;
+    function render() { var w = Math.floor(host.getBoundingClientRect().width); if (!w || w === lastW) return; lastW = w; build(w); R.scheduleHeight(); }
+    render();
+    window.addEventListener("resize", function () { clearTimeout(render.t); render.t = setTimeout(render, 150); });
+    R.onFirstView(host, function () { setTimeout(function () { flyTo(VIEWS[1]); }, 350); });
+  }).catch(function (e) { R.fail("#map", e); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quanto è cresciuto il costo dell'energia – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>
+  .r-chart__head .r-ic { vertical-align: -4px; margin-right: 2px; }
+  .sw--prov { background: var(--red); opacity: .55; outline: 1px dashed var(--red); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">L'energia costa il 52% in più rispetto a novembre 2021</h1>
+    <p class="r-sub">Prezzi al consumo dei beni energetici (indice Nic): variazione rispetto allo stesso mese dell'anno prima, a novembre di ogni anno</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <p class="r-chart__head" id="anni-head" style="margin-top:28px">Variazione annua a novembre, in %</p>
+  <figure class="r-chart" id="anni" style="margin-top:6px"></figure>
+  <div class="r-key"><span><i class="sw sw--prov"></i>Dato provvisorio</span></div>
+
+  <figure class="r-chart" id="voci">
+    <p class="r-chart__head" id="voci-head">Dentro il dato di novembre 2026</p>
+    <p class="r-chart__sub">Variazione annua dei prezzi, in %</p>
+  </figure>
+
+  <p class="r-note" id="note">Variazioni rispetto allo stesso mese dell'anno prima dell'indice Nic dei beni energetici: novembre 2022-2025 dati definitivi, novembre 2026 stima provvisoria. La variazione in cinque anni è calcolata da Radar concatenando le cinque variazioni annue (indice novembre 2021 = 100), non sommandole. Energetici regolamentati: gas ed elettricità dei servizi di tutela; non regolamentati: mercato libero, carburanti e gasolio da riscaldamento</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat, Prezzi al consumo, comunicati di novembre 2022-2026 (novembre 2026 dati provvisori)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  function sgn(v, d) { return (v > 0 ? "+" : "") + fmt(v, d == null ? 1 : d) + "%"; }
+
+  Promise.all([R.loadCSV("../data/energetici-novembre.csv"), R.loadCSV("../data/energetici-dettaglio-nov2026.csv")]).then(function (res) {
+    var anni = res[0].map(function (r) {
+      return { k: r["Mese"], yr: r["Mese"].replace(/\D/g, ""), v: R.num(r["Beni energetici (var. % annua)"]), prov: /provvisori/i.test(r["Nota"]) };
+    });
+    var voci = res[1].map(function (r) { return { k: r["Voce"], v: R.num(r["Var. % annua"]), grp: r["Gruppo"], icon: r["Icona"] }; });
+    var last = anni[anni.length - 1];
+    var cum = anni.reduce(function (acc, d) { return acc * (1 + d.v / 100); }, 1) - 1;
+    var startYear = +anni[0].yr - 1;
+
+    d3.select("#title").text("L'energia costa il " + fmt(cum * 100, 0) + "% in più rispetto a novembre " + startYear);
+    d3.select("#anni-head").html(R.iconHTML("flame", 18) + R.iconHTML("bulb", 18) + R.iconHTML("pump", 18) + " Gas, luce e carburanti: variazione annua a novembre, in %");
+    d3.select("#voci-head").text("Dentro il dato di " + last.k.toLowerCase());
+    var bigNum = d3.select("#big-num"), f1 = function (v) { return sgn(v, 1); };
+    d3.select("#big-label").text("i prezzi dei beni energetici a " + last.k.toLowerCase() + " rispetto a un anno prima (stima provvisoria Istat)");
+    if (R.reduced) bigNum.text(f1(last.v));
+    else { bigNum.text(f1(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, last.v, f1, "play"); }); }
+
+    // ============ barre verticali, valori positivi e negativi ============
+    var host = document.getElementById("anni");
+    var tip = R.tooltip(host);
+    var clear = function () {};
+    R.dismissOutside(host, function () { tip.hide(); clear(); });
+
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var m = { top: narrow ? 64 : 44, right: 4, bottom: 28, left: 4 };
+      var H = narrow ? 320 : 340;
+      var w = W - m.left - m.right, h = H - m.top - m.bottom;
+      var x = d3.scaleBand().domain(anni.map(function (d) { return d.k; })).range([0, w]).paddingInner(narrow ? 0.28 : 0.4).paddingOuter(0.1);
+      var y = d3.scaleLinear().domain([d3.min(anni, function (d) { return d.v; }), d3.max(anni, function (d) { return d.v; })]).nice().range([h, 0]);
+      var y0 = y(0);
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barre: variazione annua dei prezzi dei beni energetici a novembre. " +
+          anni.map(function (d) { return d.yr + " " + sgn(d.v); }).join(", ") +
+          ". Concatenando le variazioni, da novembre " + startYear + " a " + last.k.toLowerCase() + " i prezzi crescono del " + fmt(cum * 100, 1) + "%.");
+      svg.append("title").text("Variazione annua dei prezzi al consumo dei beni energetici, novembre di ogni anno");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      g.append("line").attr("class", "baseline").attr("x1", 0).attr("x2", w).attr("y1", Math.round(y0) + 0.5).attr("y2", Math.round(y0) + 0.5);
+
+      function barD(d, t) {
+        var yv = y(d.v * t), bx = x(d.k), bw = x.bandwidth();
+        if (d.v >= 0) return R.barPathV(bx, yv, bw, Math.max(0, y0 - yv - 1), 2);
+        // barra verso il basso: angoli smussati in basso
+        var hh = Math.max(0, yv - y0 - 1), r = Math.min(2, bw / 2, hh), top = y0 + 1;
+        if (hh <= 0) return "M" + bx + "," + top + "h" + bw + "v0h" + (-bw) + "Z";
+        return "M" + bx + "," + top + "H" + (bx + bw) + "V" + (top + hh - r) + "Q" + (bx + bw) + "," + (top + hh) + " " + (bx + bw - r) + "," + (top + hh) +
+          "H" + (bx + r) + "Q" + bx + "," + (top + hh) + " " + bx + "," + (top + hh - r) + "Z";
+      }
+      function color(d) { return d === last ? "var(--red)" : (d.v < 0 ? "var(--blue)" : "var(--grey)"); }
+      var bars = g.append("g").selectAll("path").data(anni).join("path").attr("class", "mark")
+        .style("fill", color)
+        .style("fill-opacity", function (d) { return d.prov ? 0.55 : 1; })
+        .style("stroke", function (d) { return d.prov ? "var(--red)" : "none"; })
+        .style("stroke-dasharray", function (d) { return d.prov ? "3 2" : null; })
+        .attr("stroke-width", 1);
+      R.enter(bars, phase,
+        function (s) { s.attr("d", function (d) { return barD(d, 0); }); },
+        function (s) {
+          if (s.attrTween) s.attrTween("d", function (d) { return function (t) { return barD(d, t); }; });
+          else s.attr("d", function (d) { return barD(d, 1); });
+        });
+
+      var vals = g.append("g").selectAll("text").data(anni).join("text").attr("class", "val-label mark").attr("text-anchor", "middle")
+        .attr("x", function (d) { return x(d.k) + x.bandwidth() / 2; })
+        .attr("y", function (d) { return d.v >= 0 ? y(d.v) - 7 : y(d.v) + 16; })
+        .style("fill", function (d) { return d === last ? "var(--red)" : null; });
+      vals.each(function (d) { R.countUp(d3.select(this), d.v, function (v) { return sgn(v); }, phase); });
+
+      g.append("g").selectAll("text").data(anni).join("text").attr("class", "tick-label").attr("text-anchor", "middle")
+        .attr("x", function (d) { return x(d.k) + x.bandwidth() / 2; })
+        .attr("y", function (d) { return d.v >= 0 ? y0 + 17 : y0 - 8; })
+        .style("fill", function (d) { return d === last ? "var(--ink)" : null; })
+        .style("font-weight", function (d) { return d === last ? 600 : null; })
+        .text(function (d) { return narrow ? "Nov. ’" + d.yr.slice(2) : "Nov. " + d.yr; });
+
+      // annotazione: la variazione cumulata
+      var an = g.append("g").attr("class", "anno");
+      var lx = x(last.k) + x.bandwidth() / 2, ly = y(last.v) - 24;
+      var tx = narrow ? w : x(last.k) - 10;
+      var ty = narrow ? -m.top + 14 : Math.max(-m.top + 14, ly - 4);
+      var txt = an.append("text").attr("x", tx).attr("y", ty).attr("text-anchor", "end");
+      txt.append("tspan").attr("x", tx).attr("font-weight", 600).text(sgn(cum * 100, 1) + " in cinque anni");
+      txt.append("tspan").attr("x", tx).attr("dy", 17).text("da novembre " + startYear + " a " + last.k.toLowerCase());
+      if (!narrow) {
+        var tb = txt.node().getBBox();
+        an.append("path").attr("d", "M" + (tb.x + tb.width + 4) + "," + (tb.y + 9) + "H" + lx + "V" + ly);
+        an.append("circle").attr("cx", lx).attr("cy", ly).attr("r", 1.75);
+      }
+      R.enter(an, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.7);
+
+      clear = function () { bars.classed("is-dimmed", false); vals.classed("is-dimmed", false); };
+      g.append("g").selectAll("rect").data(anni).join("rect").attr("class", "hit")
+        .attr("x", function (d) { return x(d.k) - x.step() * x.paddingInner() / 2; }).attr("width", x.step())
+        .attr("y", -20).attr("height", h + 40)
+        .on("pointerenter pointerdown", function (ev, d) {
+          bars.classed("is-dimmed", function (q) { return q !== d; });
+          vals.classed("is-dimmed", function (q) { return q !== d; });
+          tip.show(R.tipHTML({ title: d.k, value: sgn(d.v), unit: "su un anno prima", note: d.prov ? "Stima provvisoria" : "Dato definitivo" }),
+            x(d.k) + x.bandwidth() / 2 + m.left, Math.min(y(d.v), y0) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); clear(); } });
+    });
+
+    // ============ dettaglio voci ============
+    var host2 = document.getElementById("voci");
+    var tip2 = R.tooltip(host2);
+    var clear2 = function () {};
+    R.dismissOutside(host2, function () { tip2.hide(); clear2(); });
+    var groups = d3.groups(voci, function (d) { return d.grp; });
+    var maxV = d3.max(voci, function (d) { return d.v; });
+
+    R.responsive(host2, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var IC = narrow ? 20 : 22, labW = (narrow ? 150 : 210) + IC + 8;
+      function shortName(k) { return k.replace(", mercato tutelato", ", tutela").replace(", mercato libero", ", libero").replace("per mezzi di trasporto", "per i trasporti"); }
+      var m = { top: 2, right: 8, bottom: 2, left: labW };
+      var row = 28, bh = 17, gh = 26;
+      var items = [];
+      var yAcc = 0;
+      groups.forEach(function (gp) {
+        items.push({ head: gp[0], y: yAcc }); yAcc += gh;
+        gp[1].forEach(function (d) { items.push({ d: d, y: yAcc }); yAcc += row; });
+        yAcc += 6;
+      });
+      var H = m.top + m.bottom + yAcc;
+      var w = W - m.left - m.right;
+      var x = d3.scaleLinear().domain([0, maxV]).range([0, w - 52]);
+      var rowsD = items.filter(function (i) { return i.d; });
+
+      d3.select(host2).select("svg").remove();
+      var svg = d3.select(host2).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barre: variazione annua dei prezzi a " + last.k.toLowerCase() + ". " +
+          voci.map(function (d) { return d.k + " " + sgn(d.v); }).join(", ") + ".");
+      svg.append("title").text("Variazione annua dei prezzi per voce energetica, " + last.k.toLowerCase());
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+
+      g.append("g").selectAll("text").data(items.filter(function (i) { return i.head; })).join("text")
+        .attr("class", "series-label").attr("x", -labW).attr("y", function (i) { return i.y + 16; })
+        .text(function (i) { return "Energetici " + i.head.toLowerCase(); });
+      g.append("g").selectAll("text").data(rowsD).join("text").attr("class", "tick-label")
+        .attr("x", -labW + IC + 8).attr("y", function (i) { return i.y + row / 2; }).attr("dy", "0.35em")
+        .text(function (i) { return narrow ? shortName(i.d.k) : i.d.k; });
+      var icg = g.append("g");
+      rowsD.forEach(function (i) { R.icon(icg, i.d.icon, -labW, i.y + (row - IC) / 2, IC); });
+
+      var bars = g.append("g").selectAll("path").data(rowsD).join("path").attr("class", "mark")
+        .style("fill", function (i) { return i.d.grp === "Regolamentati" ? "var(--blue-2)" : "var(--blue-4)"; });
+      function bd(i, t) { return R.barPathH(0, i.y + (row - bh) / 2, x(i.d.v) * t, bh, 2); }
+      R.enter(bars, phase,
+        function (s) { s.attr("d", function (i) { return bd(i, 0); }); },
+        function (s) {
+          if (s.attrTween) s.attrTween("d", function (i) { return function (t) { return bd(i, t); }; });
+          else s.attr("d", function (i) { return bd(i, 1); });
+        });
+      var vals = g.append("g").selectAll("text").data(rowsD).join("text").attr("class", "val-label mark")
+        .attr("x", function (i) { return x(i.d.v) + 7; }).attr("y", function (i) { return i.y + row / 2; }).attr("dy", "0.35em");
+      vals.each(function (i) { R.countUp(d3.select(this), i.d.v, function (v) { return sgn(v); }, phase); });
+
+      clear2 = function () { bars.classed("is-dimmed", false); vals.classed("is-dimmed", false); };
+      g.append("g").selectAll("rect").data(rowsD).join("rect").attr("class", "hit")
+        .attr("x", -labW).attr("width", W).attr("y", function (i) { return i.y; }).attr("height", row)
+        .on("pointerenter pointerdown", function (ev, i) {
+          bars.classed("is-dimmed", function (q) { return q !== i; });
+          vals.classed("is-dimmed", function (q) { return q !== i; });
+          tip2.show(R.tipHTML({ title: i.d.k, value: sgn(i.d.v), unit: "su un anno prima", note: "Energetici " + i.d.grp.toLowerCase() + ", " + last.k.toLowerCase() + " (stima provvisoria)" }),
+            Math.min(x(i.d.v) + m.left, W - 20), i.y + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip2.hide(); clear2(); } });
+    });
+  }).catch(function (e) { R.fail("#anni", e); });
+})();
+</script>
+</body>
+</html>
