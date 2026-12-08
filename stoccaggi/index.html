@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gli stoccaggi di gas in Europa – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<script src="../assets/icone.js"></script>
+<style>.sw--tick { width: 2px; height: 12px; border-radius: 0; background: var(--ink); }</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Stoccaggi di gas Ue al 61%, quasi 20 punti sotto la media</h1>
+    <p class="r-sub" id="sub">Riempimento dei depositi sotterranei di gas dell'Unione europea, in % della capacità</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="r-chart" id="gauge">
+    <p class="r-chart__head">Il serbatoio europeo</p>
+    <p class="r-chart__sub">Livello di oggi e confronti, in % della capacità di 1.132 TWh</p>
+  </figure>
+
+  <figure class="r-chart" id="paesi">
+    <p class="r-chart__head" id="paesi-head">Paese per Paese</p>
+    <p class="r-chart__sub">Riempimento in %. Il trattino indica la media dello stesso giorno nel 2021-2025</p>
+    <div class="r-key" style="margin:0 0 8px"><span><i class="sw" style="background:var(--blue)"></i>Oggi</span><span><i class="sw" style="background:var(--red)"></i>Sotto la metà</span><span><i class="sw sw--tick"></i>Media 2021-2025</span></div>
+  </figure>
+
+  <p class="r-note" id="note">Dati Gie Agsi+ del giorno gas indicato, letti dalla mappa europea degli stoccaggi di Voltstack, che li ripubblica ogni giorno; i dati dei giorni più recenti possono essere rivisti dagli operatori. Il totale Ue è calcolato sul gas presente e sulla capacità complessiva, non come media delle percentuali dei Paesi. Irlanda, Grecia, Lussemburgo, Malta, Cipro, Estonia, Lituania, Finlandia e Slovenia non hanno stoccaggi sotterranei rilevati da Agsi+ o hanno volumi trascurabili</p>
+
+  <footer class="r-foot">
+    <span>Fonte: Gas Infrastructure Europe (Agsi+), tramite Voltstack</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var monthLong = R.timeLocale.format("%-d %B %Y");
+  var pc = function (v, d) { return fmt(v, d == null ? 1 : d) + "%"; };
+
+  Promise.all([R.loadCSV("../data/stoccaggi-ue.csv"), R.loadCSV("../data/stoccaggi-paesi.csv")]).then(function (res) {
+    var ue = {}; res[0].forEach(function (r) { ue[r["Indicatore"]] = { v: R.num(r["Valore (%)"]), d: r["Data"] ? d3.timeParse("%Y-%m-%d")(r["Data"]) : null, note: r["Nota"] }; });
+    var paesi = res[1].map(function (r) {
+      return { k: r["Paese"], v: R.num(r["Riempimento (%)"]), twh: R.num(r["Gas in stoccaggio (TWh)"]), cap: R.num(r["Capacità (TWh)"]),
+        yoy: R.num(r["Variazione su un anno (punti)"]), avg: R.num(r["Media 2021-2025 (%)"]) };
+    }).sort(function (a, b) { return b.v - a.v; });
+    var oggi = ue["Oggi"], prima = ue["Un anno prima"], media = ue["Media 2021-2025"], picco = ue["Picco 2026"];
+    var gap = media.v - oggi.v;
+    var gapTxt = gap >= 19 && gap < 20 ? "quasi 20" : fmt(gap, 0);
+    d3.select("#title").text("Stoccaggi di gas Ue al " + fmt(oggi.v, 0) + "%, " + gapTxt + " punti sotto la media");
+    d3.select("#sub").text("Riempimento dei depositi sotterranei di gas dell'Unione europea, in % della capacità, al " + monthLong(oggi.d));
+    var bigNum = d3.select("#big-num"), fb = function (v) { return pc(v, 1); };
+    d3.select("#big-label").text("il gas negli stoccaggi Ue il " + monthLong(oggi.d) + ", contro il " + pc(prima.v) + " di un anno prima e l'" + pc(media.v) + " della media 2021-2025");
+    if (R.reduced) bigNum.text(fb(oggi.v)); else { bigNum.text(fb(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, oggi.v, fb, "play"); }); }
+
+    // ===== serbatoio =====
+    var host = document.getElementById("gauge");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+    var marks = [
+      { k: "Picco 2026", s: "Picco del " + R.timeLocale.format("%-d %B")(picco.d), v: picco.v, up: true },
+      { k: "Un anno prima", s: "Un anno prima", v: prima.v, up: false },
+      { k: "Media 2021-2025", s: "Media 2021-2025", v: media.v, up: true }
+    ];
+    R.responsive(host, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var m = { top: 50, right: 10, bottom: narrow ? 50 : 44, left: narrow ? 30 : 36 };
+      var bh = narrow ? 30 : 36, H = m.top + bh + m.bottom, w = W - m.left - m.right;
+      var x = d3.scaleLinear().domain([0, 100]).range([0, w]);
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barra: gli stoccaggi Ue sono al " + pc(oggi.v) + ", contro il " + pc(prima.v) + " di un anno prima, l'" + pc(media.v) + " della media 2021-2025 e il picco del " + pc(picco.v) + " raggiunto il " + monthLong(picco.d) + ".");
+      svg.append("title").text("Riempimento degli stoccaggi di gas dell'Unione europea");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      R.icon(g, "radiator", -m.left + 2, (bh - 24) / 2, 24);
+      g.append("rect").attr("x", 0).attr("y", 0).attr("width", w).attr("height", bh).attr("rx", 3).style("fill", "var(--grey-5)");
+      var fill = g.append("path").attr("class", "mark").style("fill", "var(--blue)");
+      R.enter(fill, phase, function (s) { s.attr("d", R.barPathH(0, 0, 0, bh, 3)); },
+        function (s) { if (s.attrTween) s.attrTween("d", function () { return function (t) { return R.barPathH(0, 0, x(oggi.v) * t, bh, 3); }; }); else s.attr("d", R.barPathH(0, 0, x(oggi.v), bh, 3)); });
+      var lv = g.append("text").attr("class", "val-label").attr("x", x(oggi.v) - 8).attr("y", bh / 2).attr("dy", "0.35em").attr("text-anchor", "end").style("fill", "var(--on-dark)");
+      R.countUp(lv, oggi.v, function (v) { return pc(v); }, phase);
+      [0, 25, 50, 75, 100].forEach(function (t) {
+        g.append("text").attr("class", "tick-label").attr("x", x(t)).attr("y", bh + (narrow ? 44 : 38)).attr("text-anchor", t === 0 ? "start" : t === 100 ? "end" : "middle").text(t + (t === 100 ? "%" : ""));
+      });
+      var an = g.append("g").attr("class", "anno");
+      var rowsY = { "Media 2021-2025": -12, "Picco 2026": -30, "Un anno prima": bh + 18 };
+      marks.forEach(function (mk) {
+        var mx = x(mk.v), ty = rowsY[mk.k], up = ty < 0;
+        an.append("line").attr("x1", mx).attr("x2", mx).attr("y1", up ? ty + 4 : 0).attr("y2", up ? bh : ty - 12).style("stroke", "var(--ink)").attr("stroke-width", 1.5);
+        var lab = narrow ? { "Picco 2026": "picco", "Media 2021-2025": "media", "Un anno prima": "un anno fa" }[mk.k] : mk.s.toLowerCase();
+        var t = an.append("text").attr("y", ty).attr("x", mx + 4).attr("text-anchor", "start");
+        t.append("tspan").attr("font-weight", 600).text(pc(mk.v) + " ");
+        t.append("tspan").text(lab);
+        var bw = t.node().getComputedTextLength ? t.node().getComputedTextLength() : 0;
+        var leftOK = mx - 4 - bw >= 0, rightOK = mx + 4 + bw <= w;
+        if (false) {}
+        else if (!rightOK && leftOK) { t.attr("x", mx - 4).attr("text-anchor", "end"); }
+      });
+      if (narrow) { var pk = rowsY["Picco 2026"]; }
+      R.enter(an, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.7);
+    });
+
+    // ===== Paese per Paese =====
+    var host2 = document.getElementById("paesi");
+    var tip2 = R.tooltip(host2);
+    var clear2 = function () {};
+    R.dismissOutside(host2, function () { tip2.hide(); clear2(); });
+    R.responsive(host2, function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var labW = narrow ? 110 : 140, row = narrow ? 24 : 26, bh = narrow ? 14 : 16;
+      var m = { top: 4, right: 46, bottom: 4, left: labW };
+      var H = m.top + m.bottom + row * paesi.length, w = W - m.left - m.right;
+      var x = d3.scaleLinear().domain([0, 100]).range([0, w]);
+      d3.select(host2).select("svg").remove();
+      var svg = d3.select(host2).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Barre: riempimento degli stoccaggi per Paese. " + paesi.map(function (p) { return p.k + " " + pc(p.v); }).join(", ") + ".");
+      svg.append("title").text("Riempimento degli stoccaggi di gas per Paese dell'Unione europea");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      [25, 50, 75, 100].forEach(function (t) {
+        g.append("line").attr("class", "grid").attr("x1", x(t)).attr("x2", x(t)).attr("y1", 0).attr("y2", H - m.top - m.bottom).style("stroke", "var(--rule)");
+      });
+      var yy = function (i) { return i * row + (row - bh) / 2; };
+      g.append("g").selectAll("text").data(paesi).join("text").attr("class", "tick-label").attr("x", -labW).attr("y", function (p, i) { return yy(i) + bh / 2; }).attr("dy", "0.35em")
+        .style("fill", function (p) { return p.k === "Italia" ? "var(--ink)" : null; }).style("font-weight", function (p) { return p.k === "Italia" ? 600 : null; })
+        .text(function (p) { return p.k; });
+      var bars = g.append("g").selectAll("path").data(paesi).join("path").attr("class", "mark").style("fill", function (p) { return p.v < 50 ? "var(--red)" : "var(--blue)"; });
+      R.enter(bars, phase, function (s) { s.attr("d", function (p, i) { return R.barPathH(0, yy(i), 0, bh, 2); }); },
+        function (s) { if (s.attrTween) s.attrTween("d", function (p) { var i = paesi.indexOf(p); return function (t) { return R.barPathH(0, yy(i), x(p.v) * t, bh, 2); }; }); else s.attr("d", function (p, i) { return R.barPathH(0, yy(i), x(p.v), bh, 2); }); });
+      var ticks = g.append("g").selectAll("line").data(paesi).join("line").attr("class", "mark")
+        .attr("x1", function (p) { return x(p.avg); }).attr("x2", function (p) { return x(p.avg); })
+        .attr("y1", function (p, i) { return yy(i) - 3; }).attr("y2", function (p, i) { return yy(i) + bh + 3; }).style("stroke", "var(--ink)").attr("stroke-width", 2);
+      var vals = g.append("g").selectAll("text").data(paesi).join("text").attr("class", "val-label mark")
+        .attr("x", function (p) { return Math.max(x(p.v), x(p.avg)) + 6; }).attr("y", function (p, i) { return yy(i) + bh / 2; }).attr("dy", "0.35em")
+        .text(function (p) { return fmt(p.v, 0); });
+      R.enter(ticks, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, R.DUR * 0.8);
+      clear2 = function () { bars.classed("is-dimmed", false); vals.classed("is-dimmed", false); };
+      g.append("g").selectAll("rect").data(paesi).join("rect").attr("class", "hit").attr("x", -labW).attr("width", W).attr("y", function (p, i) { return i * row; }).attr("height", row)
+        .on("pointerenter pointerdown", function (ev, p) {
+          bars.classed("is-dimmed", function (q) { return q !== p; }); vals.classed("is-dimmed", function (q) { return q !== p; });
+          var i = paesi.indexOf(p);
+          tip2.show(R.tipHTML({ title: p.k, value: pc(p.v, 2), unit: "di riempimento",
+            rows: [["Gas in stoccaggio", fmt(p.twh, 1) + " TWh"], ["Capacità", fmt(p.cap, 1) + " TWh"], ["Media 2021-2025", pc(p.avg)], ["Su un anno prima", (p.yoy > 0 ? "+" : "") + fmt(p.yoy, 1) + " punti"]] }),
+            Math.min(x(p.v) + m.left, W - 20), yy(i) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip2.hide(); clear2(); } });
+    });
+  }).catch(function (e) { R.fail("#gauge", e); });
+})();
+</script>
+</body>
+</html>

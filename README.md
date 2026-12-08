@@ -11,6 +11,7 @@ Pagina indice con anteprime e codici per il CMS: https://antoniodelprete10-cloud
 | 4A · In Italia il gas costa quasi dieci volte più che negli Usa | https://antoniodelprete10-cloud.github.io/energia/ottovolante/ |
 | 4B · Per la famiglia tipo vulnerabile la bolletta del gas sale del 71% | https://antoniodelprete10-cloud.github.io/energia/bolletta/ |
 | 4C · L'energia costa il 52% in più rispetto a novembre 2021 | https://antoniodelprete10-cloud.github.io/energia/inflazione/ |
+| Gli stoccaggi europei | https://antoniodelprete10-cloud.github.io/energia/stoccaggi/ |
 
 ## Struttura
 - `assets/` – stile e script Radar (radar.css, radar.js, icone.js, embed.js, embed.min.js)
@@ -24,6 +25,7 @@ Pagina indice con anteprime e codici per il CMS: https://antoniodelprete10-cloud
 - 4A: Arera (CMEM), Camera di commercio di Genova e Gme (PSV); FMI e Banca Mondiale (TTF); EIA (Henry Hub); Federal Reserve (cambio)
 - 4B: Arera, prezzo di riferimento per il cliente tipo del Servizio di tutela della vulnerabilità
 - 4C: Istat, prezzi al consumo
+- Stoccaggi: Gas Infrastructure Europe, Agsi+ (dati del 6 dicembre 2026 tramite Voltstack)
 - Mappa: Natural Earth via world-atlas (cdn.jsdelivr.net)
 
 ## Snippet per il CMS

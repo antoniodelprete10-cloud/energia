@@ -28,7 +28,7 @@
 <main class="radar">
   <header>
     <h1 class="r-title">Energia e Gnl: le dataviz Radar</h1>
-    <p class="r-sub">Sette dataviz con anteprima e codice da incollare nel CMS. Ogni codice contiene l'iframe e lo script che adatta l'altezza e passa il tema del sito: se in un articolo ci sono più dataviz, lo script può restare in ognuna (non si ripete il lavoro) oppure essere incollato una volta sola</p>
+    <p class="r-sub">Otto dataviz con anteprima e codice da incollare nel CMS. Ogni codice contiene l'iframe e lo script che adatta l'altezza e passa il tema del sito: se in un articolo ci sono più dataviz, lo script può restare in ognuna (non si ripete il lavoro) oppure essere incollato una volta sola</p>
   </header>
   <ul class="toc">
     <li><a href="#viaggio-gnl">Il viaggio del gas liquefatto</a></li>
@@ -38,6 +38,7 @@
     <li><a href="#ottovolante">4A · In Italia il gas costa quasi dieci volte più che negli Usa</a></li>
     <li><a href="#bolletta">4B · Per la famiglia tipo vulnerabile la bolletta del gas sale del 71%</a></li>
     <li><a href="#inflazione">4C · L&#x27;energia costa il 52% in più rispetto a novembre 2021</a></li>
+    <li><a href="#stoccaggi">Gli stoccaggi europei · Stoccaggi di gas Ue al 61%, quasi 20 punti sotto la media</a></li>
   </ul>
   <section class="dv" id="viaggio-gnl">
     <h2>Il viaggio del gas liquefatto</h2>
@@ -105,6 +106,16 @@
     <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/inflazione/" width="100%" height="1120" frameborder="0" scrolling="no" title="L&#x27;energia costa il 52% in più rispetto a novembre 2021" loading="lazy"></iframe></div>
     <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c6">Copia</button></div>
     <pre id="c6"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/inflazione/&quot; width=&quot;100%&quot; height=&quot;1120&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;L&amp;#x27;energia costa il 52% in più rispetto a novembre 2021&quot;&gt;&lt;/iframe&gt;
+&lt;script&gt;
+(function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
+&lt;/script&gt;</code></pre></div>
+  </section>
+  <section class="dv" id="stoccaggi">
+    <h2>Gli stoccaggi europei · Stoccaggi di gas Ue al 61%, quasi 20 punti sotto la media</h2>
+    <p class="d">Riempimento dei depositi Ue e Paese per Paese, dati Gie Agsi+ al 6 dicembre 2026 · <a href="https://antoniodelprete10-cloud.github.io/energia/stoccaggi/">https://antoniodelprete10-cloud.github.io/energia/stoccaggi/</a></p>
+    <div class="prev"><iframe src="https://antoniodelprete10-cloud.github.io/energia/stoccaggi/" width="100%" height="1140" frameborder="0" scrolling="no" title="Stoccaggi di gas Ue al 61%, quasi 20 punti sotto la media" loading="lazy"></iframe></div>
+    <div class="code"><div class="bar"><span>Codice per il CMS: iframe e script</span><button type="button" data-t="c7">Copia</button></div>
+    <pre id="c7"><code>&lt;iframe src=&quot;https://antoniodelprete10-cloud.github.io/energia/stoccaggi/&quot; width=&quot;100%&quot; height=&quot;1120&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot; title=&quot;L&amp;#x27;energia costa il 52% in più rispetto a novembre 2021&quot;&gt;&lt;/iframe&gt;
 &lt;script&gt;
 (function(){if(window.__radarQNv2)return;window.__radarQNv2=1;var O=&quot;https://antoniodelprete10-cloud.github.io&quot;;var MQ=window.matchMedia(&quot;(prefers-color-scheme:dark)&quot;);function frames(){return Array.prototype.filter.call(document.getElementsByTagName(&quot;iframe&quot;),function(f){return(f.getAttribute(&quot;src&quot;)||&quot;&quot;).indexOf(O+&quot;/&quot;)===0;});}function theme(){var t=document.documentElement.getAttribute(&quot;data-theme&quot;);return t===&quot;dark&quot;||t===&quot;light&quot;?t:(MQ.matches?&quot;dark&quot;:&quot;light&quot;);}function bgOf(el){for(;el&amp;&amp;el.nodeType===1;el=el.parentElement){var c=getComputedStyle(el).backgroundColor;if(c&amp;&amp;c !==&quot;transparent&quot;&amp;&amp;!/rgba\([^)]*,\s*0\)$/.test(c))return c;}return null;}function send(f){try{f.contentWindow.postMessage({sentinel:&quot;radar-qn&quot;,type:&quot;theme&quot;,theme:theme(),bg:bgOf(f.parentElement)},O);}catch(e){}}function sendAll(){frames().forEach(send);}window.addEventListener(&quot;message&quot;,function(e){if(e.origin !==O)return;var d=e.data;if(!d||d.sentinel !==&quot;radar-qn&quot;||d.type !==&quot;height&quot;)return;frames().forEach(function(f){if(f.contentWindow !==e.source)return;var h=Math.ceil(+d.height);if(h &gt; 0&amp;&amp;20000 &gt; h)f.style.height=h+&quot;px&quot;;send(f);});});new MutationObserver(function(){sendAll();setTimeout(sendAll,400);}).observe(document.documentElement,{attributes:true,attributeFilter:[&quot;data-theme&quot;]});if(MQ.addEventListener)MQ.addEventListener(&quot;change&quot;,sendAll);})();
 &lt;/script&gt;</code></pre></div>
